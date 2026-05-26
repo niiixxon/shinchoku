@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { $, escapeHtml, formatDate, todayISO } from '../utils.js';
 import { SRS_STAGES } from '../api.js';
 
-// ---- Load JLPT kanji lists ----
+// ---- Load JLPT kanji list (vocab uses WK data only) ----
 let JLPT_KANJI = null;
 async function loadJlptData() {
   if (JLPT_KANJI) return JLPT_KANJI;
@@ -51,49 +51,51 @@ function computeKanjiCoverage() {
   return { n5, n4, n3, cumulativeTotal, cumulativeLearned, cumulativePct };
 }
 
-// ---- Compute vocab coverage (estimated) ----
+// ---- Compute WK vocab progress (uses WK data only, with band totals from WK's full content) ----
+// WK has ~6,500 vocab across all 60 levels. Per-band totals from WaniKani's published level data:
+//   L1–10 ≈ 870 vocab   (≈N5 territory)
+//   L11–20 ≈ 1100 vocab  (≈N4 territory)
+//   L21–40 ≈ 2400 vocab  (≈N3 territory)
+// Reaching the end of WK L40 ≈ JLPT N3 readiness.
+const WK_BAND_TOTALS = { n5: 870, n4: 1100, n3: 2400 };
+
 function computeVocabCoverage() {
   const cache = getState().cache;
   if (!cache) return null;
 
-  const learnedVocab = cache.assignments.filter(a => a.subject_type === 'vocabulary' && a.srs_stage > 0).length;
-  const totalVocab = cache.assignments.filter(a => a.subject_type === 'vocabulary').length;
+  const assignmentMap = new Map();
+  cache.assignments.forEach(a => assignmentMap.set(a.subject_id, a));
 
-  // Approximate JLPT vocab counts
-  const N5_VOCAB = 700;
-  const N4_VOCAB = 800;   // additional beyond N5
-  const N3_VOCAB = 1900;  // additional beyond N4
-  const N3_CUMULATIVE = N5_VOCAB + N4_VOCAB + N3_VOCAB; // ~3400
+  const bands = {
+    n5: { learned: 0, total: WK_BAND_TOTALS.n5, label: 'L1–10', jlpt: 'N5' },
+    n4: { learned: 0, total: WK_BAND_TOTALS.n4, label: 'L11–20', jlpt: 'N4' },
+    n3: { learned: 0, total: WK_BAND_TOTALS.n3, label: 'L21–40', jlpt: 'N3' }
+  };
 
-  // WaniKani vocab maps roughly to JLPT level by WK level:
-  // L1-9 ≈ N5 territory, L10-22 ≈ N4 territory, L23-40 ≈ N3 territory
-  // So estimate coverage based on how much WK vocab the user has learned.
-  // Rough estimate: ~120 WK vocab per level when fully completed.
-  const wkLevel = cache.user.level;
+  (cache.vocabSubjects || []).forEach(v => {
+    const a = assignmentMap.get(v.id);
+    if (!a || a.srs_stage <= 0) return;
+    if (v.level <= 10) bands.n5.learned++;
+    else if (v.level <= 20) bands.n4.learned++;
+    else if (v.level <= 40) bands.n3.learned++;
+  });
 
-  // Estimate: how many N5/N4/N3 words the user likely knows from WK vocab
-  // This is an approximation — WK vocab doesn't perfectly map to JLPT but they correlate
-  let n5Done = Math.min(N5_VOCAB, Math.round(learnedVocab * 0.18));
-  let n4Done = Math.min(N4_VOCAB, Math.max(0, Math.round(learnedVocab * 0.25)));
-  let n3Done = Math.min(N3_VOCAB, Math.max(0, Math.round(learnedVocab * 0.40)));
+  function withPct(b) {
+    return { ...b, pct: b.total > 0 ? Math.round((b.learned / b.total) * 100) : 0 };
+  }
 
-  // Cap by what's actually possible at user's level
-  if (wkLevel < 5) { n4Done = 0; n3Done = 0; }
-  else if (wkLevel < 10) { n3Done = Math.round(n3Done * 0.2); }
-
-  const cumLearned = n5Done + n4Done + n3Done;
-  const cumPct = Math.round((cumLearned / N3_CUMULATIVE) * 100);
+  const cumulativeTotal = bands.n5.total + bands.n4.total + bands.n3.total;
+  const cumulativeLearned = bands.n5.learned + bands.n4.learned + bands.n3.learned;
+  const cumulativePct = Math.round((cumulativeLearned / cumulativeTotal) * 100);
 
   return {
-    n5: { learned: n5Done, total: N5_VOCAB, pct: Math.round((n5Done/N5_VOCAB)*100) },
-    n4: { learned: n4Done, total: N4_VOCAB, pct: Math.round((n4Done/N4_VOCAB)*100) },
-    n3: { learned: n3Done, total: N3_VOCAB, pct: Math.round((n3Done/N3_VOCAB)*100) },
-    cumulativeLearned: cumLearned,
-    cumulativeTotal: N3_CUMULATIVE,
-    cumulativePct: cumPct,
-    wkVocabLearned: learnedVocab,
-    wkVocabTotal: totalVocab,
-    isEstimate: true
+    n5: withPct(bands.n5),
+    n4: withPct(bands.n4),
+    n3: withPct(bands.n3),
+    cumulativeTotal,
+    cumulativeLearned,
+    cumulativePct,
+    wkLevel: cache.user.level
   };
 }
 
@@ -173,39 +175,40 @@ function renderTierDetail(tier, tierKey) {
 function vocabCoverageTemplate(v) {
   const lang = getState().lang;
   if (!v) return '';
-  const n5W = Math.min(35, (v.n5.learned / v.cumulativeTotal) * 100);
-  const n4W = Math.min(35, (v.n4.learned / v.cumulativeTotal) * 100);
-  const n3W = Math.min(60, (v.n3.learned / v.cumulativeTotal) * 100);
+  // Bar shows progress as fraction of full N3-readiness target
+  const n5W = (v.n5.learned / v.cumulativeTotal) * 100;
+  const n4W = (v.n4.learned / v.cumulativeTotal) * 100;
+  const n3W = (v.n3.learned / v.cumulativeTotal) * 100;
   const remW = Math.max(0, 100 - n5W - n4W - n3W);
 
   return `
     <div class="coverage-card">
       <div class="coverage-header">
         <div>
-          <div class="coverage-title">${lang === 'ja' ? 'JLPT 語彙 進捗' : 'JLPT Vocabulary coverage'} <span class="coverage-title-jp">語彙</span></div>
+          <div class="coverage-title">${lang === 'ja' ? 'WaniKani 語彙 進捗' : 'WaniKani Vocab progress'} <span class="coverage-title-jp">語彙</span></div>
         </div>
         <div class="coverage-overall">
-          <strong>~${v.cumulativeLearned}</strong> / ~${v.cumulativeTotal} ${lang === 'ja' ? '語' : 'words'} · ~${v.cumulativePct}%
+          <strong>${v.cumulativeLearned}</strong> / ${v.cumulativeTotal} ${lang === 'ja' ? 'N3 までの語彙' : 'vocab to N3'} · ${v.cumulativePct}%
         </div>
       </div>
 
       <div class="coverage-stack">
-        ${n5W > 0 ? `<div class="coverage-seg n5" style="width:${n5W}%" title="N5">N5</div>` : ''}
-        ${n4W > 0 ? `<div class="coverage-seg n4" style="width:${n4W}%" title="N4">N4</div>` : ''}
-        ${n3W > 0 ? `<div class="coverage-seg n3" style="width:${n3W}%" title="N3">N3</div>` : ''}
+        ${n5W > 0 ? `<div class="coverage-seg n5" style="width:${n5W}%" title="N5 band">N5</div>` : ''}
+        ${n4W > 0 ? `<div class="coverage-seg n4" style="width:${n4W}%" title="N4 band">N4</div>` : ''}
+        ${n3W > 0 ? `<div class="coverage-seg n3" style="width:${n3W}%" title="N3 band">N3</div>` : ''}
         ${remW > 0 ? `<div class="coverage-seg remaining" style="width:${remW}%">${lang === 'ja' ? '残り' : 'remaining'}</div>` : ''}
       </div>
 
       <div class="coverage-legend">
-        <div class="coverage-legend-item"><span class="stat-dot" style="background:var(--green)"></span>N5 <strong>~${v.n5.learned}/~${v.n5.total}</strong> · ~${v.n5.pct}%</div>
-        <div class="coverage-legend-item"><span class="stat-dot" style="background:var(--gold)"></span>N4 <strong>~${v.n4.learned}/~${v.n4.total}</strong> · ~${v.n4.pct}%</div>
-        <div class="coverage-legend-item"><span class="stat-dot" style="background:var(--accent)"></span>N3 <strong>~${v.n3.learned}/~${v.n3.total}</strong> · ~${v.n3.pct}%</div>
+        <div class="coverage-legend-item"><span class="stat-dot" style="background:var(--green)"></span>${v.n5.label} (≈${v.n5.jlpt}) <strong>${v.n5.learned}/${v.n5.total}</strong> · ${v.n5.pct}%</div>
+        <div class="coverage-legend-item"><span class="stat-dot" style="background:var(--gold)"></span>${v.n4.label} (≈${v.n4.jlpt}) <strong>${v.n4.learned}/${v.n4.total}</strong> · ${v.n4.pct}%</div>
+        <div class="coverage-legend-item"><span class="stat-dot" style="background:var(--accent)"></span>${v.n3.label} (≈${v.n3.jlpt}) <strong>${v.n3.learned}/${v.n3.total}</strong> · ${v.n3.pct}%</div>
       </div>
 
-      <div style="margin-top: 1rem; font-size: 0.78rem; color: var(--ink-mute); font-family: 'JetBrains Mono', monospace;">
+      <div style="margin-top: 1rem; font-size: 0.78rem; color: var(--ink-mute); font-family: 'JetBrains Mono', monospace; line-height: 1.55;">
         ${lang === 'ja'
-          ? `※ 推定値。WaniKani 語彙 ${v.wkVocabLearned}/${v.wkVocabTotal} から計算。`
-          : `※ Estimates. Calculated from your ${v.wkVocabLearned}/${v.wkVocabTotal} WaniKani vocab. WK doesn't tag by JLPT level, so this is approximate.`}
+          ? `※ WaniKani レベル → JLPT 級の対応: L1–10 ≈ N5, L11–20 ≈ N4, L21–40 ≈ N3。<br>WK L40 到達 ≒ JLPT N3 語彙の準備完了。あなたは現在 WK L${v.wkLevel}。`
+          : `※ WK levels map to JLPT bands: L1–10 ≈ N5, L11–20 ≈ N4, L21–40 ≈ N3.<br>Reaching WK L40 ≈ N3 vocab readiness. You're currently at WK L${v.wkLevel}.`}
       </div>
     </div>
   `;
