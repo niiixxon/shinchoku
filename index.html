@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5">
+<meta name="description" content="進捗 Shinchoku — personal JLPT N3 progress dashboard.">
+<meta name="theme-color" content="#f5f1e8">
+<title>進捗 — Shinchoku</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,800&family=Geist:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+JP:wght@400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body data-theme="light">
+
+<!-- LOADING -->
+<div class="loading" id="loading">
+  <div class="loading-mark">進</div>
+  <div class="loading-text" id="loadingText" data-i18n="loading.syncing">Syncing</div>
+  <div class="loading-detail" id="loadingDetail">…</div>
+</div>
+
+<!-- SETUP -->
+<div id="setupView" style="display:none;">
+  <div class="container">
+    <div class="setup">
+      <div class="ja-stamp">しんちょく</div>
+      <h1 data-i18n="setup.title">Track your path to <em>JLPT N3.</em></h1>
+      <p data-i18n="setup.intro">A personal progress dashboard built on the WaniKani API. Paste your API token below — it's saved locally in this browser and never sent anywhere except WaniKani.</p>
+      <p>
+        <span data-i18n="setup.getToken">Get your token at</span>
+        <a href="https://www.wanikani.com/settings/personal_access_tokens" target="_blank" rel="noopener">wanikani.com/settings/personal_access_tokens</a>
+        <span data-i18n="setup.readOnly">(read-only is fine).</span>
+      </p>
+      <div class="input-group">
+        <label for="apiKeyInput" data-i18n="setup.tokenLabel">WaniKani API Token</label>
+        <input type="password" id="apiKeyInput" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="input-group">
+        <label for="jlptDateInput" data-i18n="setup.dateLabel">JLPT N3 Exam Date</label>
+        <input type="date" id="jlptDateInput" value="2026-12-06">
+      </div>
+      <div id="setupError" class="error-msg" style="display:none;"></div>
+      <button class="btn btn-primary" id="connectBtn" style="width:100%; padding: 0.9rem;" data-i18n="setup.connect">Connect WaniKani →</button>
+      <div class="setup-footnote" data-i18n="setup.footnote">Your API token stays in your browser's local storage. No server, no tracking, no analytics. Open the source — it's a tiny set of static files.</div>
+    </div>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="appView" style="display:none;">
+  <header>
+    <div class="container header-inner">
+      <a href="#/home" class="brand" id="brand">
+        <span class="brand-mark" id="brandMark">進</span>
+        <span class="brand-name">Shinchoku</span>
+        <span class="brand-tag" data-i18n="brand.tag">JLPT N3 Tracker</span>
+      </a>
+      <nav class="topnav" id="topnav">
+        <a href="#/home"     class="navlink" data-route="home"     data-i18n="nav.home">Home</a>
+        <a href="#/practice" class="navlink" data-route="practice" data-i18n="nav.practice">Practice</a>
+        <a href="#/goals"    class="navlink" data-route="goals"    data-i18n="nav.goals">Goals</a>
+        <a href="#/sessions" class="navlink" data-route="sessions" data-i18n="nav.sessions">Sessions</a>
+        <a href="#/share"    class="navlink" data-route="share"    data-i18n="nav.share">Share</a>
+      </nav>
+      <div class="header-actions">
+        <button class="lang-toggle" id="langToggle" title="Language">
+          <span class="lang-opt" data-lang="en">EN</span>
+          <span class="lang-sep">·</span>
+          <span class="lang-opt" data-lang="ja">日</span>
+        </button>
+        <button class="theme-toggle" id="themeToggle" title="Theme" aria-label="Toggle theme">
+          <span class="theme-icon-light">☀</span>
+          <span class="theme-icon-dark">☾</span>
+        </button>
+        <div class="sync-status">
+          <span class="sync-dot" id="syncDot"></span>
+          <span id="syncText" data-i18n="sync.synced">Synced</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="syncBtn" title="Resync">↻</button>
+        <button class="btn btn-ghost btn-sm" id="settingsBtn" title="Settings">⚙</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="bottom-nav" id="bottomNav">
+    <a href="#/home"     class="bnavlink" data-route="home"     data-icon="家" data-i18n="nav.home">Home</a>
+    <a href="#/practice" class="bnavlink" data-route="practice" data-icon="練" data-i18n="nav.practice">Practice</a>
+    <a href="#/goals"    class="bnavlink" data-route="goals"    data-icon="標" data-i18n="nav.goals">Goals</a>
+    <a href="#/sessions" class="bnavlink" data-route="sessions" data-icon="録" data-i18n="nav.sessions">Sessions</a>
+    <a href="#/share"    class="bnavlink" data-route="share"    data-icon="共" data-i18n="nav.share">Share</a>
+  </nav>
+
+  <div class="container">
+    <main id="routerOutlet"></main>
+    <footer class="app-footer">
+      <div><span class="ja-mark">進捗</span> SHINCHOKU · v2.0 · <span id="footerSync">—</span></div>
+      <div><span id="footerCount" data-i18n="footer.tracked">— items tracked</span></div>
+    </footer>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL (kept minimal in step 1; expanded in step 6) -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal">
+    <h2 data-i18n="settings.title">Settings</h2>
+    <div class="input-group">
+      <label data-i18n="settings.token">WaniKani API Token</label>
+      <input type="password" id="settingsApiKey" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="input-group">
+      <label data-i18n="settings.examDate">JLPT N3 Exam Date</label>
+      <input type="date" id="settingsJlptDate">
+    </div>
+    <div class="input-group">
+      <label data-i18n="settings.tobira">Tobira book version</label>
+      <select id="settingsTobiraBook">
+        <option value="1">Tobira 1: Beginning Japanese (10 chapters)</option>
+        <option value="2">Tobira 2: Beginning Japanese (10 chapters)</option>
+        <option value="adv">Tobira: Gateway to Advanced (15 chapters)</option>
+      </select>
+    </div>
+    <div class="input-group">
+      <label data-i18n="settings.wkTarget">WaniKani level target by exam</label>
+      <input type="number" id="settingsWkTarget" min="1" max="60" value="30">
+    </div>
+    <div class="modal-footer" style="justify-content: space-between;">
+      <button class="btn btn-sm" id="exportBtn" data-i18n="settings.export">Export data</button>
+      <div style="display:flex; gap:0.5rem;">
+        <button class="btn" id="settingsCancel" data-i18n="settings.cancel">Cancel</button>
+        <button class="btn btn-primary" id="settingsSave" data-i18n="settings.save">Save</button>
+      </div>
+    </div>
+    <div style="margin-top:1.5rem; padding-top:1.5rem; border-top:1px solid var(--line-soft);">
+      <button class="btn btn-sm" id="resetBtn" style="color:var(--accent); border-color:var(--accent-soft);" data-i18n="settings.reset">Disconnect & reset everything</button>
+    </div>
+  </div>
+</div>
+
+<!-- UNLOCK INDICATOR (shown only when edit mode active) -->
+<div id="unlockBadge" class="unlock-badge" style="display:none;">
+  <span>✎</span>
+  <span data-i18n="unlock.active">Edit mode</span>
+  <button id="unlockLock" title="Lock">×</button>
+</div>
+
+<!-- TOOLTIP -->
+<div class="kanji-tooltip" id="kanjiTooltip"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

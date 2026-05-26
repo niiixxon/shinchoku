@@ -1,0 +1,150 @@
+/* ========== BUTTONS ========== */
+.btn {
+  font-family: 'Geist', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.18s;
+  border-radius: 2px;
+  letter-spacing: 0.01em;
+}
+.btn:hover { background: var(--surface); border-color: var(--ink-soft); }
+.btn-primary { background: var(--accent); color: white; border-color: var(--accent); }
+.btn-primary:hover { background: var(--accent-deep); border-color: var(--accent-deep); }
+.btn-ghost { background: transparent; border-color: transparent; padding: 0.4rem 0.7rem; }
+.btn-ghost:hover { background: var(--surface); }
+.btn-sm { font-size: 0.78rem; padding: 0.4rem 0.7rem; }
+body[data-lang="ja"] .btn { font-family: 'Noto Sans JP', sans-serif; }
+
+/* ========== CARDS ========== */
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 1.5rem 1.5rem 1.25rem;
+  position: relative;
+  transition: border 0.18s, transform 0.18s;
+}
+.card-title { font-family: 'Fraunces', serif; font-size: 1.15rem; font-weight: 500; margin-bottom: 0.25rem; }
+.card-sub { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--ink-mute); margin-bottom: 1.25rem; letter-spacing: 0.05em; }
+body[data-lang="ja"] .card-title { font-family: 'Noto Serif JP', serif; }
+
+/* ========== INPUTS ========== */
+.input-group { display: flex; flex-direction: column; gap: 0.4rem; margin: 1.25rem 0; }
+.input-group label { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--ink-mute); }
+.input-group input, .input-group select, .input-group textarea {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.9rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 2px;
+  transition: border 0.18s;
+}
+.input-group input:focus, .input-group select:focus, .input-group textarea:focus {
+  outline: none; border-color: var(--accent);
+}
+body[data-lang="ja"] .input-group input, body[data-lang="ja"] .input-group textarea {
+  font-family: 'Noto Sans JP', sans-serif;
+}
+
+/* ========== MODALS ========== */
+.modal-bg { position: fixed; inset: 0; background: rgba(26,22,18,0.55); display: none; align-items: center; justify-content: center; z-index: 200; padding: 1rem; }
+.modal-bg.open { display: flex; }
+.modal { background: var(--paper); border: 1px solid var(--line); padding: 2rem; max-width: 500px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow); }
+.modal h2 { font-family: 'Fraunces', serif; font-size: 1.5rem; font-weight: 500; margin-bottom: 1rem; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line-soft); }
+
+/* ========== TAGS / PILLS ========== */
+.tag {
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8rem;
+  border-radius: 100px;
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  border: 1px solid var(--line-soft);
+  font-family: 'Noto Serif JP', serif;
+}
+.tag .x {
+  cursor: pointer; color: var(--ink-mute); width: 16px; height: 16px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; font-size: 0.85rem; line-height: 1;
+  transition: all 0.15s;
+}
+.tag .x:hover { background: var(--accent); color: white; }
+.tag-meta { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; color: var(--ink-mute); margin-left: 0.25rem; }
+
+.filter-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  border-radius: 100px;
+  transition: all 0.18s;
+  display: flex; align-items: center; gap: 0.4rem;
+}
+.filter-pill:hover { border-color: var(--ink-soft); }
+.filter-pill.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+/* ========== STAT DOTS / DOTS ========== */
+.stat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+
+/* ========== PROGRESS BARS ========== */
+.progress-bar-track { height: 4px; background: var(--surface); border-radius: 2px; overflow: hidden; }
+.progress-bar-fill { height: 100%; background: var(--accent); transition: width 0.6s cubic-bezier(0.4,0,0.2,1); }
+
+/* ========== TOOLTIPS ========== */
+.kanji-tooltip {
+  position: fixed;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.75rem 1rem;
+  border-radius: 3px;
+  font-size: 0.82rem;
+  pointer-events: none;
+  z-index: 1000;
+  display: none;
+  max-width: 240px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+}
+.kanji-tooltip .tt-char { font-family: 'Noto Serif JP', serif; font-size: 1.8rem; line-height: 1; margin-bottom: 0.35rem; display: block; }
+.kanji-tooltip .tt-meaning { font-weight: 500; margin-bottom: 0.25rem; }
+.kanji-tooltip .tt-reading { font-family: 'Noto Serif JP', serif; opacity: 0.7; font-size: 0.85rem; }
+.kanji-tooltip .tt-srs { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.55; margin-top: 0.35rem; }
+
+/* ========== ERROR MESSAGE ========== */
+.error-msg { background: rgba(200,70,58,0.08); border: 1px solid var(--accent-soft); color: var(--accent-deep); padding: 0.85rem 1rem; border-radius: 2px; font-size: 0.85rem; margin: 1rem 0; }
+
+/* ========== EDITABLE (unlocked) ========== */
+.editable {
+  position: relative;
+  cursor: text;
+  transition: background 0.15s;
+  border-radius: 2px;
+}
+body.unlocked .editable {
+  background-image: linear-gradient(transparent 95%, var(--gold) 95%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  padding: 0 0.15rem;
+}
+body.unlocked .editable:hover {
+  background: var(--surface);
+}
+.editable:focus {
+  outline: 2px dashed var(--gold);
+  outline-offset: 2px;
+}
+body.unlocked [data-editable-image] {
+  cursor: pointer;
+  outline: 1px dashed var(--gold);
+  outline-offset: 4px;
+}
