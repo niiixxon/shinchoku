@@ -282,6 +282,7 @@ function wireStreakBanner() {
 }
 
 
+async function boot() {
   applyTheme();
   applyTranslations();
   wireLanguage();
@@ -320,7 +321,7 @@ function wireStreakBanner() {
     if (getState().cache) initRouter();
     else showSetup();
   }
-
+}
 
 // Re-apply translations on language change
 window.addEventListener('langchange', () => {
