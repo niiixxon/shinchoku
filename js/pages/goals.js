@@ -53,11 +53,11 @@ function computeKanjiCoverage() {
 
 // ---- Compute WK vocab progress (uses WK data only, with band totals from WK's full content) ----
 // WK has ~6,500 vocab across all 60 levels. Per-band totals from WaniKani's published level data:
-//   L1–10 ≈ 870 vocab   (≈N5 territory)
+//   L1–10  ≈ 870 vocab   (≈N5 territory)
 //   L11–20 ≈ 1100 vocab  (≈N4 territory)
-//   L21–40 ≈ 2400 vocab  (≈N3 territory)
-// Reaching the end of WK L40 ≈ JLPT N3 readiness.
-const WK_BAND_TOTALS = { n5: 870, n4: 1100, n3: 2400 };
+//   L21–30 ≈ 1200 vocab  (≈N3 territory — for this project)
+// Reaching the end of WK L30 ≈ JLPT N3 readiness.
+const WK_BAND_TOTALS = { n5: 870, n4: 1100, n3: 1200 };
 
 function computeVocabCoverage() {
   const cache = getState().cache;
@@ -69,7 +69,7 @@ function computeVocabCoverage() {
   const bands = {
     n5: { learned: 0, total: WK_BAND_TOTALS.n5, label: 'L1–10', jlpt: 'N5' },
     n4: { learned: 0, total: WK_BAND_TOTALS.n4, label: 'L11–20', jlpt: 'N4' },
-    n3: { learned: 0, total: WK_BAND_TOTALS.n3, label: 'L21–40', jlpt: 'N3' }
+    n3: { learned: 0, total: WK_BAND_TOTALS.n3, label: 'L21–30', jlpt: 'N3' }
   };
 
   (cache.vocabSubjects || []).forEach(v => {
@@ -77,7 +77,7 @@ function computeVocabCoverage() {
     if (!a || a.srs_stage <= 0) return;
     if (v.level <= 10) bands.n5.learned++;
     else if (v.level <= 20) bands.n4.learned++;
-    else if (v.level <= 40) bands.n3.learned++;
+    else if (v.level <= 30) bands.n3.learned++;
   });
 
   function withPct(b) {
@@ -207,8 +207,8 @@ function vocabCoverageTemplate(v) {
 
       <div style="margin-top: 1rem; font-size: 0.78rem; color: var(--ink-mute); font-family: 'JetBrains Mono', monospace; line-height: 1.55;">
         ${lang === 'ja'
-          ? `※ WaniKani レベル → JLPT 級の対応: L1–10 ≈ N5, L11–20 ≈ N4, L21–40 ≈ N3。<br>WK L40 到達 ≒ JLPT N3 語彙の準備完了。あなたは現在 WK L${v.wkLevel}。`
-          : `※ WK levels map to JLPT bands: L1–10 ≈ N5, L11–20 ≈ N4, L21–40 ≈ N3.<br>Reaching WK L40 ≈ N3 vocab readiness. You're currently at WK L${v.wkLevel}.`}
+          ? `※ WaniKani レベル → JLPT 級の対応: L1–10 ≈ N5, L11–20 ≈ N4, L21–30 ≈ N3。<br>WK L30 到達 ≒ JLPT N3 語彙の準備完了。あなたは現在 WK L${v.wkLevel}。`
+          : `※ WK levels map to JLPT bands: L1–10 ≈ N5, L11–20 ≈ N4, L21–30 ≈ N3.<br>Reaching WK L30 ≈ N3 vocab readiness. You're currently at WK L${v.wkLevel}.`}
       </div>
     </div>
   `;

@@ -430,6 +430,424 @@ function leechTemplate() {
   `;
 }
 
+// ---- NEXT LEVEL FORECAST ----
+// WaniKani leveling rule: 90% of current-level kanji must be at Guru I or higher.
+function buildNextLevelForecast() {
+  const cache = getState().cache;
+  if (!cache) return null;
+
+  const userLevel = cache.user.level;
+  const assignmentMap = new Map();
+  cache.assignments.forEach(a => assignmentMap.set(a.subject_id, a));
+
+  const currentKanji = cache.kanjiSubjects.filter(k => k.level === userLevel);
+  const total = currentKanji.length;
+  if (total === 0) return { userLevel, nextLevel: userLevel + 1, total: 0 };
+
+  const needed = Math.ceil(0.9 * total);  // 90% threshold (rounded up)
+  const now = Date.now();
+
+  const items = currentKanji.map(k => {
+    const a = assignmentMap.get(k.id);
+    const stage = a ? a.srs_stage : 0;
+    const nextAt = a?.available_at ? new Date(a.available_at).getTime() : null;
+
+    let guruDeltaMs;
+    let projection;
+    if (stage >= 5) {
+      // Already Guru+
+      guruDeltaMs = 0;
+      projection = 'done';
+    } else if (stage >= 1 && stage <= 4 && nextAt) {
+      // Apprentice with scheduled next review
+      const hoursAfter = HOURS_FROM_NEXT_TO_GURU[stage];
+      guruDeltaMs = (nextAt - now) + hoursAfter * 3600 * 1000;
+      projection = 'apprentice';
+    } else if (stage === 0 && a) {
+      // Unlocked but lesson not taken (initiate state) — needs full path through Apprentice
+      // Estimate: take lesson now (instant) → App 1 wait 4h → 8h → 23h → 47h → Guru = 82h
+      guruDeltaMs = (4 + 8 + 23 + 47) * 3600 * 1000;
+      projection = 'unstarted';
+    } else {
+      // Not unlocked yet (radicals not at Guru). Unknown lag.
+      guruDeltaMs = Infinity;
+      projection = 'locked';
+    }
+
+    return {
+      char: k.characters,
+      meaning: k.meanings?.find(m => m.primary)?.meaning || k.meanings?.[0]?.meaning || '',
+      stage,
+      stageName: stage === 0 ? 'Lesson' : stage <= 4 ? `App ${stage}` : 'Guru+',
+      guruDeltaMs,
+      projection
+    };
+  });
+
+  items.sort((a, b) => a.guruDeltaMs - b.guruDeltaMs);
+
+  const atGuruCount = items.filter(i => i.guruDeltaMs === 0).length;
+  const stillNeeded = Math.max(0, needed - atGuruCount);
+  const lockedCount = items.filter(i => i.projection === 'locked').length;
+  const unstartedCount = items.filter(i => i.projection === 'unstarted').length;
+
+  // The kanji at index (needed - 1) determines the level-up moment
+  let levelUpDeltaMs;
+  if (atGuruCount >= needed) {
+    levelUpDeltaMs = 0;  // Already met the requirement!
+  } else {
+    levelUpDeltaMs = items[needed - 1].guruDeltaMs;
+  }
+
+  // Blocking kanji: items between current Guru count and the threshold
+  const blocking = items.slice(atGuruCount, needed);
+
+  return {
+    userLevel,
+    nextLevel: userLevel + 1,
+    total,
+    needed,
+    atGuruCount,
+    stillNeeded,
+    lockedCount,
+    unstartedCount,
+    levelUpDeltaMs,
+    blocking
+  };
+}
+
+function nextLevelForecastTemplate() {
+  const d = buildNextLevelForecast();
+  const lang = getState().lang;
+  if (!d || d.total === 0) return '';
+
+  const pctOfNeeded = d.needed > 0 ? Math.min(100, (d.atGuruCount / d.needed) * 100) : 0;
+  const alreadyMet = d.levelUpDeltaMs === 0;
+  const isLocked = d.levelUpDeltaMs === Infinity;
+
+  let etaText;
+  if (alreadyMet) {
+    etaText = lang === 'ja' ? '達成済み — 次のレッスンを受講！' : 'Met! Take your next lessons.';
+  } else if (isLocked) {
+    etaText = lang === 'ja' ? '一部の漢字が未開放（部首がGuru待ち）' : 'Some kanji not yet unlocked (radicals still in Apprentice)';
+  } else {
+    const eta = fmtRelative(d.levelUpDeltaMs);
+    const dateStr = new Date(Date.now() + d.levelUpDeltaMs).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    etaText = lang === 'ja'
+      ? `あと ${eta} で L${d.nextLevel} 到達 · ${dateStr}`
+      : `Reaches L${d.nextLevel} in ${eta} · ${dateStr}`;
+  }
+
+  const blockingHtml = d.blocking.length > 0 ? `
+    <div class="nlf-blocking">
+      <div class="nlf-blocking-label">
+        ${lang === 'ja' ? 'レベルアップを止めている漢字' : 'Kanji blocking your level-up'} <span class="nlf-blocking-count">${d.blocking.length}</span>
+      </div>
+      <div class="nlf-blocking-grid">
+        ${d.blocking.map(k => `
+          <div class="nlf-kanji-chip stage-${k.stage}" title="${escapeHtml(k.meaning)} · ${k.stageName}">
+            <span class="nlf-kanji-char">${escapeHtml(k.char)}</span>
+            <span class="nlf-kanji-meta">
+              <span class="nlf-kanji-stage">${k.stageName}</span>
+              <span class="nlf-kanji-time">${k.projection === 'locked' ? '—' : '→ ' + fmtRelative(k.guruDeltaMs)}</span>
+            </span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  return `
+    <div class="nlf-card">
+      <div class="nlf-header">
+        <div>
+          <div class="nlf-title">${lang === 'ja' ? '次のレベル予報' : 'Next level forecast'} <span class="nlf-title-jp">次のレベル</span></div>
+          <div class="nlf-sub">L${d.userLevel} → L${d.nextLevel}</div>
+        </div>
+        <div class="nlf-eta ${alreadyMet ? 'met' : ''} ${isLocked ? 'locked' : ''}">${etaText}</div>
+      </div>
+
+      <div class="nlf-progress-wrap">
+        <div class="nlf-progress-bar">
+          <div class="nlf-progress-fill" style="width:${pctOfNeeded}%"></div>
+          <div class="nlf-progress-threshold" title="90% threshold"></div>
+        </div>
+        <div class="nlf-progress-stats">
+          <strong>${d.atGuruCount}</strong> / ${d.needed} ${lang === 'ja' ? 'Guru以上の漢字 (90%閾値)' : 'kanji at Guru+ (90% threshold)'}
+          ${d.stillNeeded > 0 ? `· ${lang === 'ja' ? 'あと' : 'still need'} <strong style="color:var(--accent)">${d.stillNeeded}</strong>` : ''}
+          ${d.unstartedCount > 0 ? `· ${d.unstartedCount} ${lang === 'ja' ? 'レッスン待ち' : 'lessons pending'}` : ''}
+          ${d.lockedCount > 0 ? `· ${d.lockedCount} ${lang === 'ja' ? '未開放' : 'still locked'}` : ''}
+        </div>
+      </div>
+
+      ${blockingHtml}
+    </div>
+  `;
+}
+
+// ---- APPRENTICE FORECAST (kanji only — when each App-stage kanji will graduate to Guru) ----
+let appForecastSort = 'next';  // 'next' or 'guru'
+
+// Canonical WaniKani SRS intervals: hours to wait AT each Apprentice stage
+// until the next review unlocks (which, if correct, advances to next stage)
+const SRS_INTERVAL_HOURS = { 1: 4, 2: 8, 3: 23, 4: 47 };
+
+// Time from a kanji's CURRENT `available_at` to its Guru entry,
+// assuming all subsequent reviews are correct and taken immediately on unlock.
+// At App 1 with available_at=T: T → take review → +8h → review → +23h → review → +47h → Guru
+const HOURS_FROM_NEXT_TO_GURU = {
+  1: SRS_INTERVAL_HOURS[2] + SRS_INTERVAL_HOURS[3] + SRS_INTERVAL_HOURS[4], // 78
+  2: SRS_INTERVAL_HOURS[3] + SRS_INTERVAL_HOURS[4],                          // 70
+  3: SRS_INTERVAL_HOURS[4],                                                  // 47
+  4: 0                                                                       // next review IS Guru
+};
+
+function buildApprenticeForecast() {
+  const cache = getState().cache;
+  if (!cache) return null;
+
+  const assignmentMap = new Map();
+  cache.assignments.forEach(a => assignmentMap.set(a.subject_id, a));
+  const now = Date.now();
+
+  const items = cache.kanjiSubjects.map(k => {
+    const a = assignmentMap.get(k.id);
+    if (!a || a.srs_stage < 1 || a.srs_stage > 4) return null;  // Apprentice only (App 1-4)
+    const nextAt = a.available_at ? new Date(a.available_at).getTime() : null;
+    if (!nextAt) return null;
+
+    const hoursToGuru = HOURS_FROM_NEXT_TO_GURU[a.srs_stage];
+    const guruAt = nextAt + hoursToGuru * 3600 * 1000;
+
+    return {
+      char: k.characters,
+      meaning: k.meanings?.find(m => m.primary)?.meaning || k.meanings?.[0]?.meaning || '',
+      stage: a.srs_stage,
+      stageName: `App ${a.srs_stage}`,
+      level: k.level,
+      nextAt,
+      guruAt,
+      nextDeltaMs: nextAt - now,
+      guruDeltaMs: guruAt - now,
+    };
+  }).filter(Boolean);
+
+  return items;
+}
+
+function fmtRelative(ms) {
+  if (ms <= 0) return 'now';
+  const minutes = ms / 60000;
+  if (minutes < 60) return `${Math.round(minutes)}m`;
+  const hours = minutes / 60;
+  if (hours < 24) return `${Math.round(hours)}h`;
+  const days = hours / 24;
+  if (days < 7) return `${days.toFixed(1)}d`;
+  // > 7 days — show date
+  const d = new Date(Date.now() + ms);
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function apprenticeForecastTemplate() {
+  const lang = getState().lang;
+  return `
+    <div class="section">
+      <div class="section-head">
+        <div>
+          <span class="section-title">${lang === 'ja' ? '見習い予報' : 'Apprentice forecast'} <em>·</em></span>
+          ${lang === 'ja' ? '' : '<span class="section-title-jp">見習い予報</span>'}
+        </div>
+        <div class="section-sub">${lang === 'ja' ? '見習い段階の漢字の次の復習・Guru到達予定' : 'When each Apprentice kanji is next reviewed, and when it reaches Guru'}</div>
+      </div>
+      <div class="app-fc-controls">
+        <button class="app-fc-sort active" data-sort="next">${lang === 'ja' ? '次の復習順' : 'By next review'}</button>
+        <button class="app-fc-sort" data-sort="guru">${lang === 'ja' ? 'Guru到達順' : 'By Guru entry'}</button>
+        <span id="appFcSummary" class="app-fc-summary"></span>
+      </div>
+      <div class="app-fc-grid" id="appFcGrid"></div>
+      <div class="app-fc-footnote">
+        ${lang === 'ja'
+          ? '※ 全て正解時の最短予測。間違えると段階が下がりタイマーがリセットされます。'
+          : '※ Earliest possible — assumes all reviews correct. Wrong answers demote the kanji and reset the timer.'}
+      </div>
+    </div>
+  `;
+}
+
+function renderApprenticeForecast() {
+  const grid = $('appFcGrid');
+  const summary = $('appFcSummary');
+  if (!grid) return;
+
+  const items = buildApprenticeForecast();
+  if (!items) { grid.innerHTML = ''; return; }
+
+  if (items.length === 0) {
+    grid.innerHTML = `<div class="app-fc-empty">${getState().lang === 'ja' ? '見習い段階の漢字はありません。' : 'No Apprentice kanji right now.'}</div>`;
+    if (summary) summary.textContent = '';
+    return;
+  }
+
+  // Sort
+  if (appForecastSort === 'next') {
+    items.sort((a, b) => a.nextDeltaMs - b.nextDeltaMs);
+  } else {
+    items.sort((a, b) => a.guruDeltaMs - b.guruDeltaMs);
+  }
+
+  // Summary line
+  const earliest = Math.min(...items.map(i => i.guruDeltaMs));
+  const earliestDate = new Date(Date.now() + earliest);
+  if (summary) {
+    summary.textContent = getState().lang === 'ja'
+      ? `${items.length} 個 · 最早 Guru: ${earliestDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+      : `${items.length} kanji · earliest Guru: ${earliestDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+  }
+
+  grid.innerHTML = items.map(i => {
+    const stageClass = `app-${i.stage}`;
+    const isUrgent = i.nextDeltaMs <= 0;
+    return `
+      <div class="app-fc-card ${stageClass} ${isUrgent ? 'urgent' : ''}" title="${escapeHtml(i.meaning)} · L${i.level}">
+        <div class="app-fc-char">${escapeHtml(i.char)}</div>
+        <div class="app-fc-stage">${i.stageName}</div>
+        <div class="app-fc-time"><span class="app-fc-label">${getState().lang === 'ja' ? '次' : 'Next'}:</span> ${fmtRelative(i.nextDeltaMs)}</div>
+        <div class="app-fc-time app-fc-guru"><span class="app-fc-label">→ Guru:</span> ${fmtRelative(i.guruDeltaMs)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ---- BURNED FORECAST (kanji only — when Enlightened/Master items will burn) ----
+// WK SRS intervals beyond Apprentice:
+//   Guru 1 → Guru 2:       1 week  (168h)
+//   Guru 2 → Master:       2 weeks (336h)
+//   Master → Enlightened:  1 month (730h)
+//   Enlightened → Burned:  4 months (2920h)
+const HOURS_FROM_NEXT_TO_BURN = {
+  5: 336 + 730 + 2920,
+  6: 730 + 2920,
+  7: 2920,
+  8: 0
+};
+let burnedFilter = 'week';  // 'week' | 'month' | 'later'
+
+function buildBurnedForecast() {
+  const cache = getState().cache;
+  if (!cache) return null;
+  const assignmentMap = new Map();
+  cache.assignments.forEach(a => assignmentMap.set(a.subject_id, a));
+  const now = Date.now();
+
+  // Only show Enlightened and Master — these are the meaningful "approaching burn" buckets.
+  // Guru items have 7+ months to go; would clutter the view.
+  const items = cache.kanjiSubjects.map(k => {
+    const a = assignmentMap.get(k.id);
+    if (!a || a.srs_stage < 7 || a.srs_stage > 8) return null;  // Master + Enlightened only
+    const nextAt = a.available_at ? new Date(a.available_at).getTime() : null;
+    if (!nextAt) return null;
+    const hoursToBurn = HOURS_FROM_NEXT_TO_BURN[a.srs_stage];
+    const burnAt = nextAt + hoursToBurn * 3600 * 1000;
+    return {
+      char: k.characters,
+      meaning: k.meanings?.find(m => m.primary)?.meaning || k.meanings?.[0]?.meaning || '',
+      stage: a.srs_stage,
+      stageName: a.srs_stage === 8 ? 'Enlightened' : 'Master',
+      level: k.level,
+      burnAt,
+      burnDeltaMs: burnAt - now,
+    };
+  }).filter(Boolean);
+
+  return items;
+}
+
+function burnedForecastTemplate() {
+  const lang = getState().lang;
+  return `
+    <div class="section">
+      <div class="section-head">
+        <div>
+          <span class="section-title">${lang === 'ja' ? '焼却予報' : 'Burned forecast'} <em>·</em></span>
+          ${lang === 'ja' ? '' : '<span class="section-title-jp">焼却予報</span>'}
+        </div>
+        <div class="section-sub">${lang === 'ja' ? 'もうすぐ焼ける漢字 (Master & Enlightened)' : 'Kanji approaching Burned status (Master + Enlightened only)'}</div>
+      </div>
+      <div class="burned-fc-controls" id="burnedFcControls">
+        <div class="filter-pill ${burnedFilter === 'week' ? 'active' : ''}" data-burn-filter="week">${lang === 'ja' ? '今週' : 'Next week'} <span id="burned-count-week">—</span></div>
+        <div class="filter-pill ${burnedFilter === 'month' ? 'active' : ''}" data-burn-filter="month">${lang === 'ja' ? '今月' : 'Next month'} <span id="burned-count-month">—</span></div>
+        <div class="filter-pill ${burnedFilter === 'later' ? 'active' : ''}" data-burn-filter="later">${lang === 'ja' ? 'それ以降' : 'Later'} <span id="burned-count-later">—</span></div>
+        <span class="burned-fc-summary" id="burnedFcSummary"></span>
+      </div>
+      <div id="burnedFcContainer" class="burned-fc-container"></div>
+      <div class="app-fc-footnote">
+        ${lang === 'ja'
+          ? '※ 全て正解時の最短予測。間違えると段階が下がります。Guru段階の漢字は遠すぎるため表示しません。'
+          : '※ Earliest possible — assumes all reviews correct. Wrong answers demote the kanji. Guru items not shown (still too far from burning).'}
+      </div>
+    </div>
+  `;
+}
+
+function renderBurnedForecast() {
+  const container = $('burnedFcContainer');
+  if (!container) return;
+  const items = buildBurnedForecast();
+  if (!items) { container.innerHTML = ''; return; }
+  const lang = getState().lang;
+
+  const DAY = 24 * 3600 * 1000;
+  const buckets = { week: [], month: [], later: [] };
+  items.forEach(i => {
+    if (i.burnDeltaMs <= 7 * DAY) buckets.week.push(i);
+    else if (i.burnDeltaMs <= 30 * DAY) buckets.month.push(i);
+    else buckets.later.push(i);
+  });
+
+  // Update filter pill counts
+  Object.entries(buckets).forEach(([key, list]) => {
+    const el = $('burned-count-' + key);
+    if (el) el.textContent = list.length;
+  });
+
+  // Summary text
+  const summary = $('burnedFcSummary');
+  if (summary) {
+    const burningThisMonth = buckets.week.length + buckets.month.length;
+    summary.innerHTML = lang === 'ja'
+      ? `🔥 今月中に <strong>${burningThisMonth}</strong> 個 焼却予定 · 合計 ${items.length} 個追跡中`
+      : `🔥 <strong>${burningThisMonth}</strong> burning this month · ${items.length} total tracked`;
+  }
+
+  if (items.length === 0) {
+    container.innerHTML = `<div class="app-fc-empty">${lang === 'ja' ? 'まだMaster/Enlightenedの漢字がありません。Guruから先に進んでください！' : 'No kanji at Master or Enlightened yet. Keep pushing through Guru!'}</div>`;
+    return;
+  }
+
+  const filtered = buckets[burnedFilter] || [];
+  filtered.sort((a, b) => a.burnDeltaMs - b.burnDeltaMs);
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="app-fc-empty">${lang === 'ja' ? 'この期間に焼ける漢字はありません。' : 'No kanji burning in this window.'}</div>`;
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="app-fc-grid">
+      ${filtered.map(i => {
+        const stageClass = i.stage === 8 ? 'enlight' : 'master';
+        return `
+          <div class="app-fc-card burned-${stageClass}" title="${escapeHtml(i.meaning)} · L${i.level}">
+            <div class="app-fc-char">${escapeHtml(i.char)}</div>
+            <div class="burned-stage burned-stage-${stageClass}">${i.stageName}</div>
+            <div class="app-fc-time app-fc-guru"><span class="app-fc-label">🔥</span> ${fmtRelative(i.burnDeltaMs)}</div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
 // ---- KANJI GARDEN ----
 function kanjiGardenTemplate() {
   const lang = getState().lang;
@@ -543,18 +961,44 @@ export function render(outlet) {
 
       ${streakTemplate(hm)}
 
+      ${nextLevelForecastTemplate()}
+
       <div class="two-col">
         ${ceilingTemplate()}
         ${forecastCardTemplate()}
       </div>
 
       ${leechTemplate()}
+      ${apprenticeForecastTemplate()}
+      ${burnedForecastTemplate()}
       ${kanjiGardenTemplate()}
     `;
 
     // Chart needs the canvas to exist before drawing
     setTimeout(() => renderForecastChart(), 0);
     renderKanjiGarden();
+    renderApprenticeForecast();
+    renderBurnedForecast();
+
+    // Forecast sort toggle
+    document.querySelectorAll('.app-fc-sort').forEach(b => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('.app-fc-sort').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        appForecastSort = b.dataset.sort;
+        renderApprenticeForecast();
+      });
+    });
+
+    // Burned forecast filter pills
+    document.querySelectorAll('[data-burn-filter]').forEach(p => {
+      p.addEventListener('click', () => {
+        document.querySelectorAll('[data-burn-filter]').forEach(x => x.classList.remove('active'));
+        p.classList.add('active');
+        burnedFilter = p.dataset.burnFilter;
+        renderBurnedForecast();
+      });
+    });
 
     // Filter pills
     document.querySelectorAll('.filter-pill').forEach(p => {

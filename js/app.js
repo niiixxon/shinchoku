@@ -180,7 +180,108 @@ function updateFooter() {
 }
 
 // --- Boot ---
-async function boot() {
+// --- Streak protection banner ---
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function isTodayLogged() {
+  const s = getState();
+  const tk = todayKey();
+  // Source 1: manual day-mark
+  if ((s.manual?.studyDays || []).includes(tk)) return true;
+  // Source 2: today appears in study log
+  if ((s.manual?.studyLog || []).some(e => e.date === tk)) return true;
+  // Source 3: review_statistics updated today (most recent review of any item was today)
+  if ((s.cache?.reviewStats || []).some(rs => {
+    if (!rs.data_updated_at) return false;
+    const d = new Date(rs.data_updated_at);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` === tk;
+  })) return true;
+  return false;
+}
+
+function wireStreakBanner() {
+  const banner = $('streakBanner');
+  const text = $('streakBannerText');
+  const markBtn = $('streakBannerMark');
+  const closeBtn = $('streakBannerClose');
+  if (!banner || !text) return;
+
+  function dismissKey() { return `shinchoku.streakBannerDismissed.${todayKey()}`; }
+
+  function checkAndShow() {
+    // Don't show if dismissed for today
+    if (localStorage.getItem(dismissKey())) {
+      banner.style.display = 'none';
+      return;
+    }
+    // Only show after 8pm local time
+    const hour = new Date().getHours();
+    if (hour < 20) {
+      banner.style.display = 'none';
+      return;
+    }
+    // Only show if today not yet logged
+    if (isTodayLogged()) {
+      banner.style.display = 'none';
+      return;
+    }
+    // Build message — include WK review count if available
+    const cache = getState().cache;
+    const reviewsAvailable = cache?.summary?.availableNow || 0;
+    const lang = getState().lang;
+
+    // Compute current streak (excluding today)
+    let streakLen = 0;
+    const checkDate = new Date();
+    checkDate.setHours(0, 0, 0, 0);
+    checkDate.setDate(checkDate.getDate() - 1); // start from yesterday
+    for (let i = 0; i < 365; i++) {
+      const k = `${checkDate.getFullYear()}-${String(checkDate.getMonth()+1).padStart(2,'0')}-${String(checkDate.getDate()).padStart(2,'0')}`;
+      const has = (getState().manual?.studyDays || []).includes(k)
+        || (getState().manual?.studyLog || []).some(e => e.date === k)
+        || (getState().cache?.reviewStats || []).some(rs => {
+            if (!rs.data_updated_at) return false;
+            const d = new Date(rs.data_updated_at);
+            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` === k;
+          });
+      if (has) { streakLen++; checkDate.setDate(checkDate.getDate() - 1); }
+      else break;
+    }
+
+    const msg = lang === 'ja'
+      ? `${streakLen > 0 ? `${streakLen}日連続が危ない — ` : ''}今日はまだ勉強記録なし${reviewsAvailable > 0 ? ` · WK復習 ${reviewsAvailable} 件待ち` : ''}`
+      : `${streakLen > 0 ? `${streakLen}-day streak at risk — ` : ''}today not yet logged${reviewsAvailable > 0 ? ` · ${reviewsAvailable} WK reviews waiting` : ''}`;
+    text.textContent = msg;
+    markBtn.textContent = lang === 'ja' ? '今日勉強した ✓' : 'Mark today studied ✓';
+    banner.style.display = '';
+  }
+
+  // Mark today studied → close banner
+  markBtn.addEventListener('click', () => {
+    const tk = todayKey();
+    const days = new Set(getState().manual?.studyDays || []);
+    if (!days.has(tk)) {
+      days.add(tk);
+      set('manual.studyDays', Array.from(days).sort());
+    }
+    banner.style.display = 'none';
+  });
+
+  // Dismiss for today (resets at midnight)
+  closeBtn.addEventListener('click', () => {
+    localStorage.setItem(dismissKey(), '1');
+    banner.style.display = 'none';
+  });
+
+  // Check now + every 5 minutes
+  checkAndShow();
+  setInterval(checkAndShow, 5 * 60 * 1000);
+}
+
+
   applyTheme();
   applyTranslations();
   wireLanguage();
@@ -207,6 +308,7 @@ async function boot() {
 
   showApp();
   wireSyncButton();
+  wireStreakBanner();
 
   if (getState().cache) {
     // Show cached data immediately, sync in background
@@ -218,7 +320,7 @@ async function boot() {
     if (getState().cache) initRouter();
     else showSetup();
   }
-}
+
 
 // Re-apply translations on language change
 window.addEventListener('langchange', () => {

@@ -1154,3 +1154,383 @@ body.public-mode .share-card { max-width: 900px; margin-top: 2rem; }
 }
 .heatmap-wrap::-webkit-scrollbar { height: 6px; }
 .heatmap-wrap::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+
+/* ====================================================================
+   APPRENTICE FORECAST
+   ==================================================================== */
+.app-fc-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.app-fc-sort {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  padding: 0.4rem 0.85rem;
+  border-radius: 2px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.app-fc-sort:hover { border-color: var(--ink-soft); }
+.app-fc-sort.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+body[data-lang="ja"] .app-fc-sort { font-family: 'Noto Sans JP', sans-serif; }
+
+.app-fc-summary {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--ink-mute);
+  margin-left: auto;
+}
+
+.app-fc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.7rem;
+}
+
+.app-fc-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--apprentice);
+  border-radius: 3px;
+  padding: 0.85rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.app-fc-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+.app-fc-card.urgent { border-left-color: var(--accent); }
+.app-fc-card.app-1 { border-left-color: #ff7eb6; }  /* brightest */
+.app-fc-card.app-2 { border-left-color: #f06abf; }
+.app-fc-card.app-3 { border-left-color: #d24aa3; }
+.app-fc-card.app-4 { border-left-color: #a4327f; }  /* darkest — closest to Guru */
+
+.app-fc-char {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink);
+  margin-bottom: 0.15rem;
+}
+.app-fc-stage {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--apprentice);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.app-fc-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+.app-fc-label { color: var(--ink-mute); font-size: 0.65rem; }
+.app-fc-guru { color: var(--gold); font-weight: 600; }
+
+.app-fc-empty {
+  padding: 2rem;
+  text-align: center;
+  color: var(--ink-mute);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  background: var(--surface);
+  border-radius: 3px;
+  grid-column: 1 / -1;
+}
+
+.app-fc-footnote {
+  margin-top: 1rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--ink-mute);
+  line-height: 1.5;
+}
+
+/* Mobile tightening */
+@media (max-width: 540px) {
+  .app-fc-grid { grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 0.5rem; }
+  .app-fc-card { padding: 0.65rem 0.7rem; }
+  .app-fc-char { font-size: 1.7rem; }
+  .app-fc-summary { width: 100%; margin-left: 0; }
+}
+
+/* ====================================================================
+   STREAK PROTECTION BANNER
+   ==================================================================== */
+.streak-banner {
+  margin: 1rem 0 0;
+  background: linear-gradient(to right, var(--accent-soft), transparent 80%);
+  background-color: var(--paper);
+  border: 1px solid var(--accent);
+  border-left: 4px solid var(--accent);
+  border-radius: 3px;
+  padding: 0.85rem 1rem;
+  box-shadow: 0 2px 8px rgba(200,70,58,0.08);
+  animation: bannerFadeIn 0.3s ease-out;
+}
+@keyframes bannerFadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.streak-banner-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.streak-banner-icon {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1;
+}
+.streak-banner-text {
+  flex: 1;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  color: var(--ink);
+  letter-spacing: -0.005em;
+}
+.streak-banner-close {
+  background: none;
+  border: none;
+  color: var(--ink-mute);
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: background 0.15s, color 0.15s;
+}
+.streak-banner-close:hover { background: var(--surface); color: var(--ink); }
+
+@media (max-width: 540px) {
+  .streak-banner { padding: 0.7rem 0.85rem; }
+  .streak-banner-text { font-size: 0.75rem; width: 100%; order: 2; margin: 0.25rem 0; }
+  .streak-banner-inner { gap: 0.5rem; }
+  #streakBannerMark { flex: 1; }
+}
+
+/* ====================================================================
+   BURNED FORECAST
+   ==================================================================== */
+.burned-fc-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.burned-fc-summary {
+  margin-left: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  letter-spacing: -0.005em;
+}
+.burned-fc-summary strong { color: var(--gold); font-weight: 700; font-size: 0.85rem; }
+.burned-fc-container { min-height: 100px; }
+
+.app-fc-card.burned-master { border-left-color: var(--master); }
+.app-fc-card.burned-enlight { border-left-color: var(--enlight); }
+.burned-stage {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.burned-stage-master { color: var(--master); }
+.burned-stage-enlight { color: var(--enlight); }
+
+@media (max-width: 540px) {
+  .burned-fc-summary { width: 100%; margin-left: 0; text-align: left; }
+}
+
+/* ====================================================================
+   NEXT LEVEL FORECAST
+   ==================================================================== */
+.nlf-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--gold);
+  border-radius: 3px;
+  padding: 1.5rem 1.6rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.nlf-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.nlf-title {
+  font-family: 'Fraunces', serif;
+  font-size: 1.35rem;
+  font-weight: 500;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.nlf-title-jp {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 0.85rem;
+  font-style: normal;
+  color: var(--ink-mute);
+  margin-left: 0.4rem;
+}
+.nlf-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--ink-mute);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  margin-top: 0.25rem;
+}
+.nlf-eta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.95rem;
+  color: var(--gold);
+  font-weight: 600;
+  text-align: right;
+  letter-spacing: -0.01em;
+}
+.nlf-eta.met { color: var(--green); }
+.nlf-eta.locked { color: var(--ink-mute); font-weight: 500; font-size: 0.82rem; }
+
+.nlf-progress-wrap { margin-bottom: 1.25rem; }
+.nlf-progress-bar {
+  position: relative;
+  height: 12px;
+  background: var(--surface);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 0.5rem;
+}
+.nlf-progress-fill {
+  height: 100%;
+  background: linear-gradient(to right, var(--accent), var(--gold));
+  transition: width 0.4s ease-out;
+}
+.nlf-progress-threshold {
+  position: absolute;
+  right: 0;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--ink);
+  opacity: 0.4;
+}
+.nlf-progress-stats {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+  letter-spacing: -0.005em;
+}
+.nlf-progress-stats strong { color: var(--ink); font-weight: 700; }
+
+.nlf-blocking {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line-soft);
+}
+.nlf-blocking-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--ink-mute);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  margin-bottom: 0.7rem;
+}
+.nlf-blocking-count {
+  background: var(--surface);
+  color: var(--ink-soft);
+  padding: 0.1rem 0.45rem;
+  border-radius: 8px;
+  font-size: 0.7rem;
+  margin-left: 0.25rem;
+  letter-spacing: 0;
+}
+.nlf-blocking-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 0.5rem;
+}
+.nlf-kanji-chip {
+  background: var(--surface);
+  border-radius: 3px;
+  padding: 0.5rem 0.7rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  border-left: 3px solid var(--apprentice);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.nlf-kanji-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+}
+.nlf-kanji-chip.stage-1 { border-left-color: #ff7eb6; }
+.nlf-kanji-chip.stage-2 { border-left-color: #f06abf; }
+.nlf-kanji-chip.stage-3 { border-left-color: #d24aa3; }
+.nlf-kanji-chip.stage-4 { border-left-color: #a4327f; }
+.nlf-kanji-chip.stage-0 { border-left-color: var(--ink-mute); }
+
+.nlf-kanji-char {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+.nlf-kanji-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.nlf-kanji-stage {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.62rem;
+  color: var(--apprentice);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.nlf-kanji-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+  letter-spacing: -0.005em;
+}
+
+@media (max-width: 540px) {
+  .nlf-card { padding: 1.2rem 1.1rem; }
+  .nlf-title { font-size: 1.15rem; }
+  .nlf-eta { font-size: 0.82rem; text-align: left; width: 100%; }
+  .nlf-blocking-grid { grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); }
+  .nlf-kanji-char { font-size: 1.3rem; }
+}

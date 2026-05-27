@@ -96,6 +96,14 @@
   </nav>
 
   <div class="container">
+    <div id="streakBanner" class="streak-banner" style="display:none;">
+      <div class="streak-banner-inner">
+        <span class="streak-banner-icon">進</span>
+        <span class="streak-banner-text" id="streakBannerText">—</span>
+        <button class="btn btn-primary btn-sm" id="streakBannerMark">Mark today studied</button>
+        <button class="streak-banner-close" id="streakBannerClose" aria-label="Dismiss">×</button>
+      </div>
+    </div>
     <main id="routerOutlet"></main>
     <footer class="app-footer">
       <div><span class="ja-mark">進捗</span> SHINCHOKU · v2.0 · <span id="footerSync">—</span></div>
