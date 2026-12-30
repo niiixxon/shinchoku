@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "shinchoku",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+
+  // Only public/ is ever uploaded as site files. The Worker runs before all of
+  // them, so nothing is served to a visitor who isn't signed in.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+
+  // Replace database_id with the one from `npx wrangler d1 create shinchoku`.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "shinchoku", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+
+  // Daily WaniKani sync at 08:00 UTC (3 or 4 AM Eastern). Split into three runs
+  // because the free plan allows 10 ms of CPU per run. See scheduled() in worker/index.js.
+  "triggers": { "crons": ["0 8 * * *", "10 8 * * *", "20 8 * * *"] },
+
+  // Used to decide which local day a review belongs to.
+  "vars": { "TIMEZONE": "America/New_York" }
+}
