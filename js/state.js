@@ -18,22 +18,7 @@ export const DEFAULTS = {
     avatar: null  // base64 data URL when set
   },
   manual: {
-    grammar: [
-      { name: 'てform', date: '2026-05-01', level: 'N5' },
-      { name: 'たいです', date: '2026-05-01', level: 'N5' },
-      { name: 'たくないです', date: '2026-05-01', level: 'N5' },
-      { name: 'つもりです', date: '2026-05-01', level: 'N5' },
-      { name: 'ので', date: '2026-05-01', level: 'N5' },
-      { name: 'たり〜たりします', date: '2026-05-01', level: 'N5' },
-      { name: 'になっています', date: '2026-05-01', level: 'N4' },
-      { name: 'の方がいい', date: '2026-05-01', level: 'N5' },
-      { name: 'ましょう', date: '2026-05-01', level: 'N5' },
-      { name: 'い-adj past (かった)', date: '2026-05-01', level: 'N5' },
-      { name: 'に vs で', date: '2026-05-01', level: 'N5' },
-      { name: 'てもいいです', date: '2026-05-01', level: 'N5' },
-      { name: 'てはいけません', date: '2026-05-01', level: 'N5' },
-      { name: 'なければなりません', date: '2026-05-01', level: 'N5' }
-    ],
+    grammar: [],
     tobira: { done: [] },
     milestones: [],
     sessions: [],
