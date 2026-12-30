@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5">
+<meta name="description" content="進捗 Shinchoku — personal Japanese study app.">
+<meta name="theme-color" content="#f5f1e8">
+<title>進捗 — Shinchoku</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,800&family=Geist:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+JP:wght@400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body data-theme="light">
+
+<!-- LOADING -->
+<div class="loading" id="loading">
+  <div class="loading-mark">進</div>
+  <div class="loading-text" id="loadingText" data-i18n="loading.syncing">Syncing</div>
+  <div class="loading-detail" id="loadingDetail">…</div>
+</div>
+
+<!-- APP SHELL -->
+<div id="appView" style="display:none;">
+  <header>
+    <div class="container header-inner">
+      <a href="#/home" class="brand" id="brand">
+        <span class="brand-mark" id="brandMark">進</span>
+        <span class="brand-name">Shinchoku</span>
+        <span class="brand-tag" data-i18n="brand.tag">JLPT N3 Tracker</span>
+      </a>
+      <nav class="topnav" id="topnav">
+        <a href="#/home"     class="navlink" data-route="home"     data-i18n="nav.home">Today</a>
+        <a href="#/verbs"    class="navlink" data-route="verbs"    data-i18n="nav.verbs">Verbs</a>
+        <a href="#/practice" class="navlink" data-route="practice" data-i18n="nav.practice">Practice</a>
+        <a href="#/goals"    class="navlink" data-route="goals"    data-i18n="nav.goals">Goals</a>
+        <a href="#/sessions" class="navlink" data-route="sessions" data-i18n="nav.sessions">Sessions</a>
+        <a href="#/share"    class="navlink" data-route="share"    data-i18n="nav.share">Share</a>
+      </nav>
+      <div class="header-actions">
+        <button class="lang-toggle" id="langToggle" title="Language">
+          <span class="lang-opt" data-lang="en">EN</span>
+          <span class="lang-sep">·</span>
+          <span class="lang-opt" data-lang="ja">日</span>
+        </button>
+        <button class="theme-toggle" id="themeToggle" title="Theme" aria-label="Toggle theme">
+          <span class="theme-icon-light">☀</span>
+          <span class="theme-icon-dark">☾</span>
+        </button>
+        <div class="sync-status">
+          <span class="sync-dot" id="syncDot"></span>
+          <span id="syncText" data-i18n="sync.synced">Synced</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="syncBtn" title="Resync">↻</button>
+        <button class="btn btn-ghost btn-sm" id="settingsBtn" title="Settings">⚙</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="bottom-nav" id="bottomNav">
+    <a href="#/home"     class="bnavlink" data-route="home"     data-icon="今" data-i18n="nav.home">Today</a>
+    <a href="#/verbs"    class="bnavlink" data-route="verbs"    data-icon="活" data-i18n="nav.verbs">Verbs</a>
+    <a href="#/practice" class="bnavlink" data-route="practice" data-icon="練" data-i18n="nav.practice">Practice</a>
+    <a href="#/goals"    class="bnavlink" data-route="goals"    data-icon="標" data-i18n="nav.goals">Goals</a>
+    <a href="#/sessions" class="bnavlink" data-route="sessions" data-icon="録" data-i18n="nav.sessions">Sessions</a>
+    <a href="#/share"    class="bnavlink" data-route="share"    data-icon="共" data-i18n="nav.share">Share</a>
+  </nav>
+
+  <div class="container">
+    <div id="streakBanner" class="streak-banner" style="display:none;">
+      <div class="streak-banner-inner">
+        <span class="streak-banner-icon">進</span>
+        <span class="streak-banner-text" id="streakBannerText">—</span>
+        <button class="btn btn-primary btn-sm" id="streakBannerMark">Mark today studied</button>
+        <button class="streak-banner-close" id="streakBannerClose" aria-label="Dismiss">×</button>
+      </div>
+    </div>
+    <main id="routerOutlet"></main>
+    <footer class="app-footer">
+      <div><span class="ja-mark">進捗</span> SHINCHOKU · <span id="appVersion"></span> · <span id="footerSync">—</span></div>
+      <div><span id="footerCount" data-i18n="footer.tracked">— items tracked</span></div>
+      <div class="footer-credit">Made by Nixon</div>
+    </footer>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal">
+    <h2 data-i18n="settings.title">Settings</h2>
+    <div class="input-group">
+      <label for="settingsExamLevel" data-i18n="settings.examLevel">JLPT level</label>
+      <select id="settingsExamLevel">
+        <option>N5</option><option>N4</option><option>N3</option><option>N2</option><option>N1</option>
+      </select>
+    </div>
+    <div class="input-group">
+      <label data-i18n="settings.examDate">Exam date</label>
+      <input type="date" id="settingsJlptDate">
+    </div>
+    <div class="input-group">
+      <label data-i18n="settings.tobira">Tobira book version</label>
+      <select id="settingsTobiraBook">
+        <option value="1">Tobira 1: Beginning Japanese (10 chapters)</option>
+        <option value="2">Tobira 2: Beginning Japanese (10 chapters)</option>
+        <option value="adv">Tobira: Gateway to Advanced (15 chapters)</option>
+      </select>
+    </div>
+    <div class="input-group">
+      <label data-i18n="settings.wkTarget">WaniKani level target by exam</label>
+      <input type="number" id="settingsWkTarget" min="1" max="60" value="30">
+    </div>
+    <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap;">
+      <div style="display:flex; gap:0.5rem;">
+        <button class="btn btn-sm" id="exportBtn" data-i18n="settings.export">Export data</button>
+        <button class="btn btn-sm" id="importBtn" data-i18n="settings.import">Import data</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+      </div>
+      <div style="display:flex; gap:0.5rem;">
+        <button class="btn" id="settingsCancel" data-i18n="settings.cancel">Cancel</button>
+        <button class="btn btn-primary" id="settingsSave" data-i18n="settings.save">Save</button>
+      </div>
+    </div>
+    <div id="importPreview"></div>
+    <div style="margin-top:1.5rem; padding-top:1.5rem; border-top:1px solid var(--line-soft);">
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <button class="btn btn-sm" id="signOutBtn" data-i18n="settings.signOut">Sign out</button>
+        <button class="btn btn-sm" id="signOutAllBtn" data-i18n="settings.signOutAll">Sign out all devices</button>
+        <button class="btn btn-sm" id="resetBtn" style="color:var(--accent); border-color:var(--accent-soft);" data-i18n="settings.reset">Erase my study data</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- UNLOCK INDICATOR (shown only when edit mode active) -->
+<div id="unlockBadge" class="unlock-badge" style="display:none;">
+  <span>✎</span>
+  <span data-i18n="unlock.active">Edit mode</span>
+  <button id="unlockLock" title="Lock">×</button>
+</div>
+
+<!-- TOOLTIP -->
+<div class="kanji-tooltip" id="kanjiTooltip"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
