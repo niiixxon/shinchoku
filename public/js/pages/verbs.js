@@ -3,34 +3,9 @@
 
 import { getState, set } from '../state.js';
 import { escapeHtml, todayISO } from '../utils.js';
-import { conjugate, isVerb } from '../conjugate.js';
-import { findWord } from '../words.js';
-import { STEPS, FORM_NAMES, groupOf, groupName, ruleFor, endingName } from '../lessons.js';
-import { buildSession, check, answersFor, record, requeue, stepStatus, breakdown, weakSpots } from '../drill.js';
-
-const L = (en, ja) => (getState().lang === 'ja' ? ja : en);
-const pair = ([en, ja]) => L(en, ja);
-const progress = () => getState().manual.conjugation;
-const percent = x => Math.round(x * 100) + '%';
-
-// ---- Japanese text with readings ----
-function ruby(k, r) {
-  if (k === r) return escapeHtml(k);
-  let same = 0; // kana shared at the end: 食べる / たべる
-  while (same < k.length - 1 && k.at(-1 - same) === r.at(-1 - same)) same++;
-  const cut = s => [s.slice(0, s.length - same), s.slice(s.length - same)];
-  const [kanji, tail] = cut(k), [reading] = cut(r);
-  return `<ruby>${escapeHtml(kanji)}<rt>${escapeHtml(reading)}</rt></ruby>${escapeHtml(tail)}`;
-}
-const jp = html => `<span lang="ja">${html}</span>`;
-const word = w => jp(ruby(w.k, w.r));
-const sentence = (text, blank) => jp(escapeHtml(text)
-  .replace(/([一-龯々]+)\[([ぁ-ん]+)\]/g, '<ruby>$1<rt>$2</rt></ruby>').replace('＿', blank));
-
-function answerHtml(q) {
-  if (q.form === 'group') return escapeHtml(L(`${groupName(groupOf(q.word), 'en')} (${groupName(groupOf(q.word), 'ja')})`, groupName(groupOf(q.word), 'ja')));
-  return answersFor(q).map(a => jp(ruby(a.k, a.r))).join(L(' or ', ' / '));
-}
+import { STEPS, FORM_NAMES, endingName } from '../lessons.js';
+import { buildSession, requeue, stepStatus, breakdown, weakSpots } from '../drill.js';
+import { L, pair, progress, percent, word, answerHtml, lessonCards, mountQuestion } from '../question.js';
 
 // ---- List of steps ----
 const title = extra => `
@@ -72,16 +47,9 @@ function listTemplate() {
 
 // ---- Lesson ----
 function lessonTemplate(step) {
-  const example = ([k, form]) => {
-    const w = findWord(k), q = { drill: 'type', word: w, form };
-    return `<li><div class="vb-ex">${word(w)} <span class="vb-arrow">→</span> <strong>${answerHtml(q)}</strong>
-      <span class="vb-ex-form">${step.forms.length > 1 ? escapeHtml(pair(FORM_NAMES[form])) : escapeHtml(w.en)}</span></div>
-      <div class="vb-why">${escapeHtml(pair(ruleFor(w, form)))}</div></li>`;
-  };
   return `<a class="vb-back" href="#/verbs">← ${L('All steps', 'ステップ一覧')}</a>
     ${title(L(`Step ${step.id} of ${STEPS.length}`, `ステップ ${step.id} / ${STEPS.length}`)).replace(L('Verbs', '活用'), escapeHtml(pair(step.title))).replace('<span class="page-title-jp">活用</span>', '')}
-    <div class="card vb-block"><ul class="vb-points">${step.points.map(x => `<li>${escapeHtml(pair(x))}</li>`).join('')}</ul></div>
-    <div class="card vb-block"><div class="card-title">${L('Examples', '例')}</div><ol class="vb-examples">${step.examples.map(example).join('')}</ol></div>
+    ${lessonCards(step)}
     <div class="vb-actions">
       <button class="btn btn-primary vb-btn" data-start="typed">${L('Start drills', '練習を始める')}</button>
       <button class="btn vb-btn" data-start="aloud">${L('Say aloud', '声に出す')}</button>
@@ -90,58 +58,11 @@ function lessonTemplate(step) {
 }
 
 // ---- Drill ----
-function promptTemplate(q) {
-  const form = `<strong>${escapeHtml(pair(FORM_NAMES[q.form]))}</strong>`;
-  if (q.drill === 'reverse') {
-    const shown = conjugate(q.word, q.form)[0];
-    return `<div class="vb-task">${L('Type the dictionary form', '辞書形を入力')}</div><div class="vb-word">${jp(ruby(shown.k, shown.r))}</div>`;
-  }
-  if (q.drill === 'fill') {
-    return `<div class="vb-task">${L('Fill the blank', '空所を埋める')} · ${form}</div>
-      <div class="vb-sentence">${sentence(q.sentence.text, '<span class="vb-blank"></span>')}</div>
-      <div class="vb-en">${escapeHtml(q.sentence.en)}</div>
-      <div class="vb-given">${L(isVerb(q.word) ? 'Verb' : 'Adjective', isVerb(q.word) ? '動詞' : '形容詞')}: ${word(q.word)}</div>`;
-  }
-  const task = q.form === 'group' ? L('Which group? ichidan, godan or irregular', 'どのグループ？ 一段・五段・不規則')
-    : (q.drill === 'aloud' ? L('Say the ', '声に出す：') : L('Type the ', '入力：')) + form;
-  return `<div class="vb-task">${task}</div><div class="vb-word">${word(q.word)}</div><div class="vb-en">${escapeHtml(q.word.en)}</div>`;
-}
-
-function hintText(hint) {
-  if (!hint) return '';
-  if (hint.kind === 'form') return L(`You typed the ${FORM_NAMES[hint.form][0]} instead.`, `それは「${FORM_NAMES[hint.form][1]}」です。`);
-  if (hint.kind === 'group') return L('You used the rule for the other verb group.', 'もう一つのグループの規則を使っています。');
-  return L('Common in speech, but tests want られる.', '話し言葉ではよく使いますが、試験では「られる」です。');
-}
-
-function feedbackTemplate(d) {
-  const q = d.current, r = d.result;
-  const full = q.drill === 'fill' ? `<div class="vb-full">${sentence(q.sentence.text, `<strong>${answerHtml({ ...q, drill: 'type' }).split(L(' or ', ' / '))[0]}</strong>`)}</div>` : '';
-  return `<div class="vb-feedback ${r.ok ? 'ok' : 'miss'}" role="status">
-      <div class="vb-verdict">${r.ok ? L('Right', '正解') : r.skipped ? L("Good to know. Here's the answer.", '大丈夫。答えはこちらです。') : L('Not quite', '惜しい')}</div>
-      ${r.typed && !r.ok ? `<div class="vb-typed">${L('You typed', '入力')}: <span lang="ja">${escapeHtml(r.typed)}</span></div>` : ''}
-      <div class="vb-answer">${answerHtml(q)}</div>${full}
-      ${r.hint ? `<p>${escapeHtml(hintText(r.hint))}</p>` : ''}
-      <p>${escapeHtml(pair(ruleFor(q.word, q.form)))}</p>
-      ${r.ok ? '' : `<p class="vb-note">${L('This one comes back later in the session.', 'この問題はあとでもう一度出ます。')}</p>`}
-    </div>`;
-}
-
 function drillTemplate(d) {
-  const q = d.current, total = d.done + d.queue.length + 1;
-  const controls = d.result
-    ? `${feedbackTemplate(d)}<button class="btn btn-primary vb-btn" id="vbNext">${d.queue.length || !d.result.ok ? L('Next', '次へ') : L('Finish', '終わる')}</button>`
-    : q.drill === 'aloud'
-      ? (d.revealed
-        ? `<div class="vb-feedback"><div class="vb-answer">${answerHtml(q)}</div><p>${escapeHtml(pair(ruleFor(q.word, q.form)))}</p></div>
-          <div class="vb-actions"><button class="btn vb-btn" data-mark="0">${L('Missed it', '言えなかった')}</button><button class="btn btn-primary vb-btn" data-mark="1">${L('Got it', '言えた')}</button></div>`
-        : `<button class="btn btn-primary vb-btn" id="vbReveal">${L('Reveal', '答えを見る')}</button>`)
-      : `<form id="vbForm"><input id="vbInput" class="vb-input" type="text" lang="${q.form === 'group' ? 'en' : 'ja'}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"
-            aria-label="${L('Your answer', '答え')}" placeholder="${q.form === 'group' ? L('ichidan / godan / irregular', '一段・五段・不規則') : L('Kana, kanji or romaji', 'かな・漢字・ローマ字')}">
-          <div class="vb-actions"><button class="btn vb-btn" type="button" id="vbSkip">${L("I don't know", 'わからない')}</button><button class="btn btn-primary vb-btn" type="submit">${L('Check', '確認')}</button></div></form>`;
+  const total = d.done + d.queue.length + 1;
   return `<div class="vb-top"><span>${escapeHtml(pair(d.step.title))} · ${d.done + 1} / ${total}</span><button class="btn btn-ghost vb-end" id="vbEnd">${L('End', '終了')}</button></div>
     <div class="progress-bar-track"><div class="progress-bar-fill" style="width:${Math.round(d.done / total * 100)}%"></div></div>
-    <div class="card vb-drill">${q.retry ? `<div class="vb-retry">${L('Again', 'もう一度')}</div>` : ''}${promptTemplate(q)}${controls}</div>`;
+    <div id="vbCard"></div>`;
 }
 
 function summaryTemplate(d) {
@@ -165,6 +86,7 @@ function summaryTemplate(d) {
 // ---- Page ----
 export function render(outlet) {
   let drill = null; // the running session, or null
+  let repaintCard = null;
   const $ = sel => outlet.querySelector(sel);
 
   const currentStep = () => {
@@ -175,46 +97,37 @@ export function render(outlet) {
   function paint() {
     const step = currentStep();
     outlet.innerHTML = `<div class="vb">${drill ? (drill.finished ? summaryTemplate(drill) : drillTemplate(drill)) : step ? lessonTemplate(step) : listTemplate()}</div>`;
+    repaintCard = null;
     if (!drill) {
       outlet.querySelectorAll('[data-start]').forEach(b => b.addEventListener('click', () => start(step, b.dataset.start === 'aloud')));
     } else if (drill.finished) {
       $('#vbAgain').addEventListener('click', () => start(drill.step, drill.aloud));
     } else {
-      wireDrill();
+      $('#vbEnd').addEventListener('click', () => { drill = null; paint(); });
+      repaintCard = mountQuestion($('#vbCard'), drill.current, {
+        onAnswer, onNext, nextLabel: () => (drill.queue.length ? L('Next', '次へ') : L('Finish', '終わる'))
+      });
     }
   }
 
   function start(step, aloud) {
     const [current, ...queue] = buildSession(step, progress(), { aloud });
-    drill = { step, aloud, current, queue, done: 0, asked: 0, right: 0, missed: [], result: null, revealed: false, finished: false, unlockedBefore: progress().unlocked };
+    drill = { step, aloud, current, queue, done: 0, asked: 0, right: 0, missed: [], finished: false, unlockedBefore: progress().unlocked };
     paint();
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  function score(ok) {
+  function onAnswer(ok) {
     const q = drill.current;
     if (!q.retry) {
       drill.asked++;
       if (ok) drill.right++;
-      // A second try comes right after seeing the answer, so only first tries count
-      if (!drill.aloud) set('manual.conjugation', record(progress(), q, ok));
     }
     if (!ok) { drill.missed.push(q); drill.queue = requeue(drill.queue, q); }
   }
 
-  function submit(typed) {
-    if (drill.result) return; // no edits after submitting
-    const skipped = typed === null;
-    const { ok, hint } = skipped ? { ok: false, hint: null } : check(drill.current, typed);
-    score(ok);
-    drill.result = { ok, hint, typed, skipped };
-    paint();
-  }
-
-  function next() {
+  function onNext() {
     drill.done++;
-    drill.result = null;
-    drill.revealed = false;
     if (drill.queue.length) [drill.current, ...drill.queue] = drill.queue;
     else finish();
     paint();
@@ -227,22 +140,6 @@ export function render(outlet) {
     if (!drill.aloud && !days.includes(today)) set('manual.studyDays', [...days, today].sort());
   }
 
-  function wireDrill() {
-    $('#vbEnd').addEventListener('click', () => { drill = null; paint(); });
-    $('#vbNext')?.addEventListener('click', next);
-    $('#vbNext')?.focus({ preventScroll: true });
-    $('#vbNext')?.scrollIntoView({ block: 'nearest' });
-    $('#vbReveal')?.addEventListener('click', () => { drill.revealed = true; paint(); });
-    outlet.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => { score(b.dataset.mark === '1'); next(); }));
-    const input = $('#vbInput');
-    if (!input) return;
-    // Enter that confirms a kanji conversion must not submit the answer
-    input.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault(); });
-    $('#vbForm').addEventListener('submit', e => { e.preventDefault(); if (input.value.trim()) submit(input.value.trim()); });
-    $('#vbSkip').addEventListener('click', () => submit(null));
-    input.focus({ preventScroll: true });
-  }
-
   const onHash = () => {
     if (!location.hash.startsWith('#/verbs')) return;
     drill = null;
@@ -250,14 +147,15 @@ export function render(outlet) {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const onData = () => { if (!drill) paint(); }; // don't disturb a question being answered
+  const onLang = () => (repaintCard ? repaintCard() : paint());
   window.addEventListener('hashchange', onHash);
   window.addEventListener('datachange', onData);
-  window.addEventListener('langchange', paint);
+  window.addEventListener('langchange', onLang);
   paint();
 
   return () => {
     window.removeEventListener('hashchange', onHash);
     window.removeEventListener('datachange', onData);
-    window.removeEventListener('langchange', paint);
+    window.removeEventListener('langchange', onLang);
   };
 }
