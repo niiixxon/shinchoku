@@ -9,12 +9,11 @@ export const LENGTHS = [5, 15, 30];
 export const WEEKLY_GOAL = 5;
 
 // Blocks in order. `minutes` is the most time a block takes; time it doesn't need goes to
-// conjugation. `reading` says whether Read and quiz exists (Phase 4). `readLast` says
-// whether the last 15-minute session was a reading one, so they alternate.
-export function planSession(length, { reading = false, readLast = true } = {}) {
+// conjugation. `readLast` says whether the last 15-minute session was a reading one, so they alternate.
+export function planSession(length, { readLast = true } = {}) {
   if (length === 5) return [{ kind: 'mistakes', minutes: 3 }, { kind: 'conjugation', minutes: 2 }];
   if (length === 15) {
-    return [{ kind: 'mistakes', minutes: 5 }, { kind: reading && !readLast ? 'reading' : 'conjugation', minutes: 10 }];
+    return [{ kind: 'mistakes', minutes: 5 }, { kind: !readLast ? 'reading' : 'conjugation', minutes: 10 }];
   }
   return [{ kind: 'mistakes', minutes: 5 }, { kind: 'conjugation', minutes: 10 }, { kind: 'reading', minutes: 15 }];
 }

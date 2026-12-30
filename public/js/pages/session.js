@@ -1,6 +1,7 @@
 // pages/session.js — today's session: mistakes due, conjugation, reading, in timed blocks
 //
-// state.session holds { date, length, block, blockMs, activeMs, lessonMs, asked, right } on
+// state.session holds { date, length, block, blockMs, activeMs, lessonMs, asked, right,
+// readLast } on
 // this device, so a session survives the phone reloading the page.
 
 import { getState, set } from '../state.js';
@@ -11,6 +12,8 @@ import { dueMistakes, questionFor } from '../mistakes.js';
 import { planSession, stepToDrill, lastWeek } from '../plan.js';
 import { activityByDate } from '../activity.js';
 import { openSession } from '../today.js';
+import { nextPassage, passageError } from '../passages.js';
+import { mountReader, passageLoading } from '../reader.js';
 import { L, pair, progress, lessonCards, mountQuestion } from '../question.js';
 
 const MIN = 60000;
@@ -20,10 +23,10 @@ const BLOCKS = { mistakes: ['Mistakes', '間違いの復習'], conjugation: ['Co
 export function render(outlet) {
   let session = openSession();
   if (!session) {
-    session = { date: todayISO(), length: getState().sessionLength, block: 0, blockMs: 0, activeMs: 0, lessonMs: 0, asked: 0, right: 0 };
+    session = { date: todayISO(), length: getState().sessionLength, block: 0, blockMs: 0, activeMs: 0, lessonMs: 0, asked: 0, right: 0, readLast: getState().readLast };
   }
   const unlockedBefore = progress().unlocked;
-  const plan = planSession(session.length);
+  const plan = planSession(session.length, { readLast: session.readLast });
   let queue = [], current = null, step = null, finished = null, screen = null;
   let introShown = 0;       // step whose lesson was shown in this session
   let lastTick = Date.now();
@@ -86,6 +89,7 @@ export function render(outlet) {
       const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       set('manual.studyLog', [...getState().manual.studyLog, { id, date: session.date, minutes: Math.max(1, minutes), category: 'daily', note: '' }]);
     }
+    if (complete && session.length === 15) set('readLast', plan.some(b => b.kind === 'reading'));
     set('session', null);
     finished = { minutes, saved: complete || minutes >= 1 };
     show(summaryScreen);
@@ -133,10 +137,37 @@ export function render(outlet) {
     });
   }
 
+  // The passage is asked for when the session starts, so it is usually ready by now
+  let passage = null, passageProblem = null, reader = null;
+  let paper = false; // reading a book instead
+  function fetchPassage() {
+    passageProblem = null;
+    nextPassage().then(p => { passage = p; }, e => { passageProblem = e; }).then(() => { if (screen === readingScreen && !paper && !reader) readingScreen(); });
+  }
+
   function readingScreen() {
+    if (paper) return paperScreen();
+    if (passage) {
+      if (reader) return reader.repaint();
+      frame('<div id="ssReader"></div>');
+      lastTick = Date.now();
+      reader = mountReader($('#ssReader'), passage, { onDone() { tick(); reader.stop(); nextBlock(); }, doneLabel: () => L('Finish the session', '学習を終える') });
+      return;
+    }
+    const usePaper = `<button class="btn vb-btn" id="ssPaper">${L('Read my own book', '自分の本を読む')}</button>`;
+    if (!passageProblem) {
+      frame(`${passageLoading(L('Claude is writing your passage. This can take up to a minute.', 'Claudeが文章を書いています。1分ほどかかることがあります。'))}<div class="vb-actions">${usePaper}</div>`);
+    } else {
+      frame(`<div class="card vb-block ss-read"><p>${escapeHtml(passageError(passageProblem))}</p></div><div class="vb-actions">${usePaper}<button class="btn btn-primary vb-btn" id="ssRetry">${L('Try again', 'もう一度')}</button></div>`);
+      $('#ssRetry').addEventListener('click', () => { fetchPassage(); readingScreen(); });
+    }
+    $('#ssPaper').addEventListener('click', () => { paper = true; lastTick = Date.now(); readingScreen(); });
+  }
+
+  function paperScreen() {
     const minutes = plan[session.block].minutes;
     frame(`<div class="card vb-block ss-read"><h2 class="ss-title">${L(`Read for ${minutes} minutes`, `${minutes}分読む`)}</h2>
-        <p>${L('Read something at your level, such as your Tobira book. Read and quiz will take over this part in the next version.', 'Tobiraなど、自分のレベルに合うものを読みましょう。次の版で「読解とクイズ」に変わります。')}</p></div>
+        <p>${L('Read something at your level, such as your Tobira book.', 'Tobiraなど、自分のレベルに合うものを読みましょう。')}</p></div>
       <div class="vb-actions"><button class="btn vb-btn" id="ssSkip">${L('Skip reading', '読まずに終わる')}</button><button class="btn btn-primary vb-btn" id="ssRead">${L("I'm done reading", '読み終わった')}</button></div>`);
     $('#ssRead').addEventListener('click', () => { tick(); nextBlock(); });
     $('#ssSkip').addEventListener('click', () => { lastTick = Date.now(); nextBlock(); });
@@ -159,16 +190,19 @@ export function render(outlet) {
 
   // Time away from the page isn't study time, except while reading a book
   const onVisible = () => {
-    if (finished || isReading() || screen === lessonScreen) return;
+    if (finished || (isReading() && paper) || screen === lessonScreen) return;
     if (document.visibilityState === 'hidden') { tick(); remember(); }
     else lastTick = Date.now();
   };
-  const onLang = () => (repaintCard ? repaintCard() : screen());
+  const onLang = () => (repaintCard ? repaintCard() : screen?.());
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('langchange', onLang);
+  if (plan.slice(session.block).some(b => b.kind === 'reading')) fetchPassage();
   advance();
 
   return () => {
+    reader?.stop();
+    screen = null;
     document.removeEventListener('visibilitychange', onVisible);
     window.removeEventListener('langchange', onLang);
   };

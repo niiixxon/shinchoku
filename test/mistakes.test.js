@@ -105,8 +105,8 @@ test('session plans', () => {
   const kinds = (...a) => p.planSession(...a).map(b => `${b.kind} ${b.minutes}`).join(', ');
   assert.equal(kinds(5), 'mistakes 3, conjugation 2');
   assert.equal(kinds(15), 'mistakes 5, conjugation 10');
-  assert.equal(kinds(15, { reading: true, readLast: false }), 'mistakes 5, reading 10');
-  assert.equal(kinds(15, { reading: true, readLast: true }), 'mistakes 5, conjugation 10');
+  assert.equal(kinds(15, { readLast: false }), 'mistakes 5, reading 10');
+  assert.equal(kinds(15, { readLast: true }), 'mistakes 5, conjugation 10');
   assert.equal(kinds(30), 'mistakes 5, conjugation 10, reading 15');
 });
 
