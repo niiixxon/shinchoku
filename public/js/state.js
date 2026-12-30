@@ -25,15 +25,20 @@ export const DEFAULTS = {
     studyLog: [],  // [{date, minutes, category}]
     studyDays: [], // user-marked "I studied today" dates (YYYY-MM-DD)
     conjugation: { unlocked: 1, steps: {}, stats: {} }, // see drill.js
-    mistakes: []   // see mistakes.js
+    mistakes: [],  // see mistakes.js
+    lookups: [], known: {}, fixes: {} // see reading.js
   },
   sync: { version: null, dirty: false }, // see server.js
   session: null,        // today's unfinished session, see pages/session.js
   sessionLength: 15,    // minutes, the last choice on this device
+  reading: null,        // the passage being read, see reader.js
+  unsentResults: {},    // see passages.js
+  readLast: false,      // the last 15-minute session had reading, so the next one won't
+  furigana: 'smart',    // or 'all' or 'none'
   cache: null
 };
 
-// Saved on the server. The rest (cache, sync, session) belongs to this browser.
+// Saved on the server. The rest (cache, sync, session, reading) belongs to this browser.
 const SYNCED = ['manual', 'identity', 'jlptDate', 'examLevel', 'wkTarget', 'tobiraBook', 'lang', 'theme'];
 
 const state = loadState();

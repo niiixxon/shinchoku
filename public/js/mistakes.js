@@ -1,7 +1,8 @@
 // mistakes.js — the shared mistake list and its review schedule. No page code here.
 //
-// { id, type, item, form, sentence, reason, answers, step, due, n, misses, added, manual, gone }
+// { id, type, item, form, sentence, reason, answers, options, step, due, n, misses, added, manual, gone }
 // `item` is what was missed; `form` is for conjugation; `answers` for everything else.
+// `options` turns the question into a choice, for quizzes on a passage.
 // `due` is '' once the item has passed every review. `n` counts changes, so that when
 // two devices disagree the one with more history wins.
 
@@ -39,6 +40,7 @@ export function addMistake(list, mistake, today) {
   const entry = {
     id, type: mistake.type, item: mistake.item, form: mistake.form || '',
     sentence: mistake.sentence || old?.sentence || '', reason: mistake.reason || '', answers: mistake.answers || [],
+    options: mistake.options || [],
     step: 0, due: addDays(today, INTERVALS[0]), n: (old?.n || 0) + 1, misses: (old?.misses || 0) + 1,
     added: old && !old.gone ? old.added : today, manual: Boolean(mistake.manual), gone: false
   };
@@ -107,6 +109,7 @@ export function cleanMistakes(raw) {
     return {
       id: makeId(base), ...base, sentence: text(m.sentence, 500), reason: text(m.reason, 300),
       answers: (Array.isArray(m.answers) ? m.answers : []).map(a => text(a, 200)).filter(Boolean).slice(0, 10),
+      options: (Array.isArray(m.options) ? m.options : []).map(o => text(o, 200)).filter(Boolean).slice(0, 4),
       step: Number.isInteger(m.step) ? Math.min(INTERVALS.length, Math.max(0, m.step)) : 0,
       due: isDate(m.due) ? m.due : '', n: count(m.n), misses: count(m.misses),
       added: isDate(m.added) ? m.added : '', manual: m.manual === true, gone: m.gone === true

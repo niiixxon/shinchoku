@@ -37,8 +37,8 @@ export function answerHtml(q) {
 function promptTemplate(q) {
   if (q.drill === 'recall') {
     const m = q.mistake;
-    const task = m.type === 'kanji' ? L('Type the reading', '読み方を入力') : m.type === 'word' ? L('Type the reading or meaning', '読み方か意味を入力') : L('Type the answer', '答えを入力');
-    return `<div class="vb-task">${escapeHtml(pair(TYPES[m.type]))} · ${task}</div><div class="vb-word vb-recall">${jp(escapeHtml(m.item))}</div>
+    const task = m.type === 'kanji' ? L('Type the reading', '読み方を入力') : m.type === 'word' ? L('Type the reading or meaning', '読み方か意味を入力') : m.options?.length ? L('Choose the answer', '答えを選ぶ') : L('Type the answer', '答えを入力');
+    return `<div class="vb-task">${escapeHtml(pair(TYPES[m.type]))} · ${task}</div><div class="vb-word vb-recall${m.options?.length ? ' vb-asked' : ''}">${jp(escapeHtml(m.item))}</div>
       ${m.sentence ? `<div class="vb-sentence">${sentence(m.sentence, '')}</div>` : ''}`;
   }
   const form = `<strong>${escapeHtml(pair(FORM_NAMES[q.form]))}</strong>`;
@@ -66,10 +66,10 @@ function hintText(hint) {
 
 function feedbackTemplate(q, r) {
   const full = q.drill === 'fill' ? `<div class="vb-full">${sentence(q.sentence.text, `<strong>${answerHtml({ ...q, drill: 'type' }).split(L(' or ', ' / '))[0]}</strong>`)}</div>` : '';
-  const why = q.drill === 'recall' ? q.mistake.reason : pair(ruleFor(q.word, q.form));
+  const why = q.drill === 'recall' ? reasonText(q.mistake.reason) : pair(ruleFor(q.word, q.form));
   return `<div class="vb-feedback ${r.ok ? 'ok' : 'miss'}" role="status">
       <div class="vb-verdict">${r.ok ? L('Right', '正解') : r.skipped ? L("Good to know. Here's the answer.", '大丈夫。答えはこちらです。') : L('Not quite', '惜しい')}</div>
-      ${r.typed && !r.ok ? `<div class="vb-typed">${L('You typed', '入力')}: <span lang="ja">${escapeHtml(r.typed)}</span></div>` : ''}
+      ${r.typed && !r.ok ? `<div class="vb-typed">${q.mistake?.options?.length ? L('You chose', '選んだ答え') : L('You typed', '入力')}: <span lang="ja">${escapeHtml(r.typed)}</span></div>` : ''}
       <div class="vb-answer">${answerHtml(q)}</div>${full}
       ${r.hint ? `<p>${escapeHtml(hintText(r.hint))}</p>` : ''}
       ${why ? `<p>${escapeHtml(why)}</p>` : ''}
@@ -82,6 +82,8 @@ const reasonFor = ({ hint, skipped }) => (skipped ? '@skip' : hint ? `@${hint.ki
 
 // Reasons the app noticed itself are stored as codes, so they can be shown in either language
 export function reasonText(reason) {
+  if (reason === '@lookup') return L('Looked up in more than one passage', '二つ以上の文章で調べた言葉');
+  if (reason === '@quiz') return L('Missed in a reading quiz', '読解クイズで間違えた');
   if (reason === '@skip') return L("Didn't know it yet", 'まだ知らなかった');
   const [, kind, form] = reason.match(/^@(form|group|ranuki)(?::(\w+))?$/) || [];
   return kind && (kind !== 'form' || FORM_NAMES[form]) ? hintText({ kind, form }) : reason;
@@ -108,6 +110,7 @@ function saveAnswer(q, result) {
 // shows; `onNext()` when moving on. Returns a function that redraws it (language change).
 export function mountQuestion(el, q, { onAnswer, onNext, nextLabel = () => L('Next', '次へ') }) {
   let result = null, revealed = false;
+  const options = q.drill === 'recall' && q.mistake.options?.length ? [...q.mistake.options].sort(() => Math.random() - 0.5) : null;
   const find = sel => el.querySelector(sel);
 
   function submit(typed) {
@@ -130,6 +133,10 @@ export function mountQuestion(el, q, { onAnswer, onNext, nextLabel = () => L('Ne
           <div class="vb-actions"><button class="btn vb-btn" data-mark="0">${L('Missed it', '言えなかった')}</button><button class="btn btn-primary vb-btn" data-mark="1">${L('Got it', '言えた')}</button></div>`
         : `<button class="btn btn-primary vb-btn" id="vbReveal">${L('Reveal', '答えを見る')}</button>`;
     }
+    if (options) {
+      return `<div class="rd-options">${options.map((o, i) => `<button class="btn rd-option" data-option="${i}">${jp(escapeHtml(o))}</button>`).join('')}</div>
+        <button class="btn vb-btn" id="vbSkip">${L("I don't know", 'わからない')}</button>`;
+    }
     const hint = q.form === 'group' ? L('ichidan / godan / irregular', '一段・五段・不規則')
       : q.drill === 'recall' ? L('Your answer', '答え') : L('Kana, kanji or romaji', 'かな・漢字・ローマ字');
     return `<form id="vbForm"><input id="vbInput" class="vb-input" type="text" lang="${q.form === 'group' ? 'en' : 'ja'}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"
@@ -146,12 +153,13 @@ export function mountQuestion(el, q, { onAnswer, onNext, nextLabel = () => L('Ne
     next?.scrollIntoView({ block: 'nearest' });
     find('#vbReveal')?.addEventListener('click', () => { revealed = true; paint(); });
     el.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => { onAnswer(b.dataset.mark === '1'); onNext(); }));
+    el.querySelectorAll('[data-option]').forEach(b => b.addEventListener('click', () => submit(options[b.dataset.option])));
+    find('#vbSkip')?.addEventListener('click', () => submit(null));
     if (!input) return;
     input.value = typing;
     // Enter that confirms a kanji conversion must not submit the answer
     input.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault(); });
     find('#vbForm').addEventListener('submit', e => { e.preventDefault(); if (input.value.trim()) submit(input.value.trim()); });
-    find('#vbSkip').addEventListener('click', () => submit(null));
     input.focus({ preventScroll: true });
   }
 

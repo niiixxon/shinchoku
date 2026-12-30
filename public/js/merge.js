@@ -4,6 +4,7 @@
 import { parseLocalDate, toLocalISO, safeImageUrl } from './utils.js';
 import { cleanProgress, mergeProgress, totalAnswers } from './drill.js';
 import { cleanMistakes, mergeMistakes } from './mistakes.js';
+import { cleanLookups, mergeLookups, cleanKnown, mergeKnown, cleanFixes } from './reading.js';
 
 const text = (v, max) => (typeof v === 'string' ? v : '').slice(0, max);
 const list = v => (Array.isArray(v) ? v : []);
@@ -42,7 +43,10 @@ export function cleanManual(raw) {
     })),
     studyDays: list(m.studyDays).map(cleanDate).filter(Boolean),
     conjugation: cleanProgress(m.conjugation),
-    mistakes: cleanMistakes(m.mistakes)
+    mistakes: cleanMistakes(m.mistakes),
+    lookups: cleanLookups(m.lookups),
+    known: cleanKnown(m.known),
+    fixes: cleanFixes(m.fixes)
   };
 }
 
@@ -61,13 +65,16 @@ export function mergeManual(current, incoming) {
     studyLog: union(a.studyLog, b.studyLog, x => x.id),
     studyDays: union(a.studyDays, b.studyDays, d => d).sort(),
     conjugation: mergeProgress(a.conjugation, b.conjugation),
-    mistakes: mergeMistakes(a.mistakes, b.mistakes)
+    mistakes: mergeMistakes(a.mistakes, b.mistakes),
+    lookups: mergeLookups(a.lookups, b.lookups),
+    known: mergeKnown(a.known, b.known),
+    fixes: { ...a.fixes, ...b.fixes }
   };
 }
 
 export function hasStudyData(manual) {
   const m = cleanManual(manual);
-  return [m.grammar, m.tobira.done, m.milestones, m.sessions, m.studyLog, m.studyDays, m.mistakes].some(l => l.length > 0) || totalAnswers(m.conjugation) > 0;
+  return [m.grammar, m.tobira.done, m.milestones, m.sessions, m.studyLog, m.studyDays, m.mistakes, m.lookups, Object.keys(m.known), Object.keys(m.fixes)].some(l => l.length > 0) || totalAnswers(m.conjugation) > 0;
 }
 
 // ---- Import ----
