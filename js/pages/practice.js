@@ -996,10 +996,10 @@ export function render(outlet) {
       });
     });
 
-    // Filter pills
-    document.querySelectorAll('.filter-pill').forEach(p => {
+    // Kanji garden filter pills
+    document.querySelectorAll('#gardenControls .filter-pill').forEach(p => {
       p.addEventListener('click', () => {
-        document.querySelectorAll('.filter-pill').forEach(x => x.classList.remove('active'));
+        document.querySelectorAll('#gardenControls .filter-pill').forEach(x => x.classList.remove('active'));
         p.classList.add('active');
         currentFilter = p.dataset.filter;
         renderKanjiGarden();
