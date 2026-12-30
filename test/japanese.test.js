@@ -57,6 +57,13 @@ test('readings sit over kanji only', () => {
   assert.deepEqual(alignReading('今日', 'きょう'), [{ t: '今日', r: 'きょう' }]);
 });
 
+test('endings are read as the noun before them asks', () => {
+  const reading = text => read(text).map(w => w.reading).join('');
+  assert.equal(reading('辞書形'), 'じしょけい');
+  assert.equal(reading('一日中'), 'いちにちじゅう');
+  assert.equal(reading('仕事中'), 'しごとちゅう');
+});
+
 test('a corrected reading is used from then on', () => {
   assert.equal(read('私の名前', { 私: 'わたくし' })[0].reading, 'わたくし');
 });

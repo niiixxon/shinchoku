@@ -14,6 +14,13 @@ const COUNTED = { 時: { 四: 'よじ', 七: 'しちじ', 九: 'くじ' }, 月: 
   本: { 一: 'いっぽん', 三: 'さんぼん', 六: 'ろっぽん', 八: 'はっぽん', 十: 'じゅっぽん' }, 回: { 一: 'いっかい', 六: 'ろっかい', 八: 'はっかい', 十: 'じゅっかい' },
   冊: { 一: 'いっさつ', 八: 'はっさつ', 十: 'じゅっさつ' }, 週間: { 一: 'いっしゅうかん', 八: 'はっしゅうかん', 十: 'じゅっしゅうかん' } };
 
+// Endings read differently after some nouns: 辞書形 is けい, 一日中 is じゅう but 仕事中 is ちゅう
+function suffixReading(token, before) {
+  if (!before || token.pos_detail_1 !== '接尾') return '';
+  if (token.surface_form === '形') return 'けい';
+  return token.surface_form === '中' && /(日|年|晩|夜|世界|国|町|家|体|日本)$/.test(before.surface_form) ? 'じゅう' : '';
+}
+
 // ---- Readings over kanji only: 食べ物 / たべもの → 食[た] べ 物[もの] ----
 export function alignReading(text, reading) {
   const plain = [{ t: text, r: '' }];
@@ -69,6 +76,7 @@ export function joinTokens(tokens, fixes = {}) {
     const text = group.map(t => t.surface_form).join('');
     const read = t => PREFERRED[t.surface_form] || toHiragana(t.reading && t.reading !== '*' ? t.reading : t.surface_form);
     let reading = group.length > 1 && COUNTED[group[1].surface_form]?.[first.surface_form] || group.map(read).join('');
+    if (group.length === 1) reading = suffixReading(first, tokens[i - 1]) || reading;
     const word = { text, reading, base: text, baseReading: reading, type, start };
     if (type) {
       word.base = stem + (head.basic_form === '*' ? head.surface_form : head.basic_form);
