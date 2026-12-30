@@ -2,7 +2,7 @@
 
 import { getState, set } from '../state.js';
 import { t } from '../i18n.js';
-import { $, $$, escapeHtml, daysBetween, formatDate } from '../utils.js';
+import { $, $$, escapeHtml, daysBetween, formatDate, toLocalISO, parseLocalDate } from '../utils.js';
 import { SRS_STAGES, SRS_BUCKETS, SRS_COLORS } from '../api.js';
 
 let forecastChart = null;
@@ -16,9 +16,7 @@ function toggleStudyDay(key) {
 }
 
 // ---- STREAK + HEATMAP ----
-function dateKey(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+const dateKey = toLocalISO;
 
 function buildActivityMap() {
   const cache = getState().cache;
@@ -1030,9 +1028,9 @@ export function render(outlet) {
         const promptMsg = lang === 'ja'
           ? '連続記録の開始日を入力 (YYYY-MM-DD)\n例: 2026-02-13'
           : 'Enter the start date of your streak (YYYY-MM-DD)\nExample: 2026-02-13';
-        const input = window.prompt(promptMsg);
+        const input = window.prompt(promptMsg)?.trim();
         if (!input) return;
-        const start = new Date(input);
+        const start = /^\d{4}-\d{1,2}-\d{1,2}$/.test(input) ? parseLocalDate(input) : new Date(NaN);
         if (isNaN(start.getTime())) {
           alert(lang === 'ja' ? '無効な日付' : 'Invalid date');
           return;

@@ -2,7 +2,7 @@
 
 import { getState } from '../state.js';
 import { t } from '../i18n.js';
-import { $, escapeHtml, safeImageUrl, daysBetween } from '../utils.js';
+import { $, escapeHtml, safeImageUrl, daysBetween, todayISO } from '../utils.js';
 import { SRS_STAGES } from '../api.js';
 
 // ---- Compute share data from live state ----
@@ -177,7 +177,7 @@ async function downloadPng() {
       height: 675
     });
     const a = document.createElement('a');
-    a.download = `shinchoku-status-${new Date().toISOString().slice(0,10)}.png`;
+    a.download = `shinchoku-status-${todayISO()}.png`;
     a.href = canvas.toDataURL('image/png');
     a.click();
   } finally {

@@ -219,25 +219,25 @@ function roadmapTemplate() {
   const cache = s.cache;
   if (!cache) return '';
   const lang = s.lang;
-  const today = new Date();
+  const today = todayISO();
 
   const phases = [
     { num: '01', titleEn: 'Foundations', titleJa: '基礎固め', dates: 'May – Jun 2026', targetLevel: 12,
       itemsEn: ['Complete N5 grammar', 'WaniKani L12', 'Tobira Ch. 1–4'],
       itemsJa: ['N5 文法完了', 'WaniKani L12', 'Tobira 第1-4章'],
-      end: new Date('2026-06-30') },
+      end: '2026-06-30' },
     { num: '02', titleEn: 'N4 push', titleJa: 'N4 集中', dates: 'Jul – Aug 2026', targetLevel: 19,
       itemsEn: ['Complete N4 grammar', 'WaniKani L19', 'Finish Tobira 1', 'Register JLPT'],
       itemsJa: ['N4 文法完了', 'WaniKani L19', 'Tobira 1 完走', 'JLPT 申込'],
-      end: new Date('2026-08-31') },
+      end: '2026-08-31' },
     { num: '03', titleEn: 'N3 core', titleJa: 'N3 主力', dates: 'Sep – Oct 2026', targetLevel: 26,
       itemsEn: ['N3 grammar core', 'WaniKani L26', 'Start Tobira 2', 'Weekly mock tests'],
       itemsJa: ['N3 文法核心', 'WaniKani L26', 'Tobira 2 開始', '週次模試'],
-      end: new Date('2026-10-31') },
+      end: '2026-10-31' },
     { num: '04', titleEn: 'Final stretch', titleJa: '最終段階', dates: 'Nov – Dec 2026', targetLevel: 30,
       itemsEn: ['Full mock tests', 'Weak point drills', 'WaniKani L30', 'Exam day'],
       itemsJa: ['本格模試', '弱点練習', 'WaniKani L30', '試験当日'],
-      end: new Date('2026-12-31') }
+      end: '2026-12-31' }
   ];
 
   const phasesHtml = phases.map((p, idx) => {

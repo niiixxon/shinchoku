@@ -2,7 +2,7 @@
 
 import { getState, set } from '../state.js';
 import { t } from '../i18n.js';
-import { $, escapeHtml, todayISO, formatDate, daysBetween } from '../utils.js';
+import { $, escapeHtml, todayISO, toLocalISO, formatDate } from '../utils.js';
 import { parseSessionText } from '../parser.js';
 
 const CATEGORIES = [
@@ -38,24 +38,20 @@ function weekRange() {
   start.setDate(today.getDate() - diffToMonday);
   const end = new Date(start);
   end.setDate(start.getDate() + 7);
-  return { start, end };
+  return { start: toLocalISO(start), end: toLocalISO(end) };
 }
 
 function computeStudyStats() {
   const log = getState().manual.studyLog || [];
   const { start, end } = weekRange();
-  const thisWeek = log.filter(e => {
-    const d = new Date(e.date);
-    return d >= start && d < end;
-  });
+  const thisWeek = log.filter(e => e.date >= start && e.date < end);
   const totalThisWeek = thisWeek.reduce((sum, e) => sum + (e.minutes || 0), 0);
   // By category
   const byCat = {};
   thisWeek.forEach(e => { byCat[e.category] = (byCat[e.category] || 0) + (e.minutes || 0); });
   // Last 7 days for comparison
-  const today = new Date(); today.setHours(23,59,59,999);
-  const sevenDaysAgo = new Date(today); sevenDaysAgo.setDate(today.getDate() - 7);
-  const last7 = log.filter(e => new Date(e.date) >= sevenDaysAgo).reduce((s, e) => s + (e.minutes || 0), 0);
+  const sevenDaysAgo = new Date(); sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+  const last7 = log.filter(e => e.date > toLocalISO(sevenDaysAgo)).reduce((s, e) => s + (e.minutes || 0), 0);
   // Days studied this week
   const daysStudied = new Set(thisWeek.map(e => e.date)).size;
   return { totalThisWeek, byCat, last7, daysStudied };

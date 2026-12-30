@@ -3,7 +3,7 @@
 import { getState, set, save, resetAll, subscribe } from './state.js';
 import { syncAll } from './api.js';
 import { t, applyTranslations, setLanguage } from './i18n.js';
-import { $, escapeHtml } from './utils.js';
+import { $, escapeHtml, todayISO } from './utils.js';
 import { initRouter, navigate } from './router.js';
 import { initUnlock } from './unlock.js';
 
@@ -134,7 +134,7 @@ function wireSettings() {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `shinchoku-export-${new Date().toISOString().slice(0,10)}.json`;
+    a.download = `shinchoku-export-${todayISO()}.json`;
     a.click();
   });
 }
