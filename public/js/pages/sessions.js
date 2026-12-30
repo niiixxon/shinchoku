@@ -6,6 +6,7 @@ import { $, escapeHtml, todayISO, toLocalISO, formatDate } from '../utils.js';
 import { parseSessionText } from '../parser.js';
 
 const CATEGORIES = [
+  { id: 'daily',    en: 'Daily session', ja: '毎日の学習' },
   { id: 'wanikani', en: 'WaniKani', ja: 'WaniKani' },
   { id: 'grammar',  en: 'Grammar',  ja: '文法' },
   { id: 'tobira',   en: 'Tobira',   ja: 'Tobira' },

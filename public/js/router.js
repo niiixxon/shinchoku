@@ -4,6 +4,8 @@ import { $, escapeHtml } from './utils.js';
 
 const ROUTES = {
   home: () => import('./pages/home.js'),
+  session: () => import('./pages/session.js'),
+  mistakes: () => import('./pages/mistakes.js'),
   verbs: () => import('./pages/verbs.js'),
   practice: () => import('./pages/practice.js'),
   goals: () => import('./pages/goals.js'),
@@ -29,8 +31,9 @@ export async function navigate(route) {
   outlet.innerHTML = '';
 
   // Update nav (both desktop top nav and mobile bottom tab bar)
+  const tab = route === 'session' || route === 'mistakes' ? 'home' : route;
   document.querySelectorAll('.navlink, .bnavlink').forEach(a => {
-    a.classList.toggle('active', a.dataset.route === route);
+    a.classList.toggle('active', a.dataset.route === tab);
   });
 
   try {

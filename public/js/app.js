@@ -2,7 +2,7 @@
 
 import { getState, set, resetAll, subscribe } from './state.js';
 import { loadAll, syncWaniKani, flush, signOut } from './server.js';
-import { activityByDate, currentStreak } from './activity.js';
+import { activityByDate } from './activity.js';
 import { t, applyTranslations, setLanguage } from './i18n.js';
 import { $, todayISO, APP_VERSION } from './utils.js';
 import { initRouter } from './router.js';
@@ -174,16 +174,8 @@ function wireStreakBanner() {
       banner.style.display = 'none';
       return;
     }
-    // Build message — include WK review count if available
-    const cache = getState().cache;
-    const reviewsAvailable = cache?.summary?.availableNow || 0;
     const lang = getState().lang;
-
-    const streakLen = currentStreak();
-
-    const msg = lang === 'ja'
-      ? `${streakLen > 0 ? `${streakLen}日連続が危ない — ` : ''}今日はまだ勉強記録なし${reviewsAvailable > 0 ? ` · WK復習 ${reviewsAvailable} 件待ち` : ''}`
-      : `${streakLen > 0 ? `${streakLen}-day streak at risk — ` : ''}today not yet logged${reviewsAvailable > 0 ? ` · ${reviewsAvailable} WK reviews waiting` : ''}`;
+    const msg = lang === 'ja' ? 'まだ5分の学習ができます。今日勉強したなら、記録しておきましょう。' : "There's still time for 5 minutes today. Already studied? Mark it here.";
     text.textContent = msg;
     markBtn.textContent = lang === 'ja' ? '今日勉強した ✓' : 'Mark today studied ✓';
     banner.style.display = '';

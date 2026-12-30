@@ -1,4 +1,4 @@
-// pages/home.js — Step 2 — Home dashboard
+// pages/home.js — Today, then the overall progress dashboard
 
 import { getState } from '../state.js';
 import { noDataTemplate } from '../server.js';
@@ -6,6 +6,7 @@ import { t } from '../i18n.js';
 import { $, escapeHtml, safeImageUrl, daysBetween, formatDate } from '../utils.js';
 import { SRS_STAGES, averageDaysPerLevel } from '../api.js';
 import { bindEditable, bindAvatar } from '../editable.js';
+import { todayTemplate, wireToday } from '../today.js';
 
 // ---- Compute everything we need from state.cache + state.manual ----
 function computeMetrics() {
@@ -102,108 +103,6 @@ function pickDailyKanji() {
     srs: a ? (SRS_STAGES[a.srs_stage] || 'locked') : 'locked',
     mnemonic: k.meaning_mnemonic || ''
   };
-}
-
-// ---- "What should I do today" recommendations ----
-function buildRecommendations(m) {
-  const items = [];
-  const lang = getState().lang;
-
-  if (m.reviewsNow > 0) {
-    const min = Math.round(m.reviewsNow / 5);
-    items.push({
-      icon: '復',
-      priority: m.reviewsNow > 50 ? 'high' : 'ok',
-      title: lang === 'ja'
-        ? `${m.reviewsNow} 個の復習が待っています`
-        : `${m.reviewsNow} reviews waiting`,
-      meta: lang === 'ja' ? `約 ${min} 分` : `~${min} min`,
-      action: 'WaniKani',
-      href: 'https://www.wanikani.com/review'
-    });
-  } else {
-    items.push({
-      icon: '◯',
-      priority: 'ok',
-      title: lang === 'ja' ? '復習はゼロ ' : 'Inbox zero — no reviews waiting',
-      meta: lang === 'ja' ? 'よくできました' : 'Nice work staying on top',
-      action: ''
-    });
-  }
-
-  // Apprentice ceiling check
-  if (m.apprenticeCount > 100) {
-    items.push({
-      icon: '注',
-      priority: 'warn',
-      title: lang === 'ja'
-        ? `Apprentice が ${m.apprenticeCount} 個に達しています`
-        : `${m.apprenticeCount} items in Apprentice`,
-      meta: lang === 'ja' ? 'レッスンを控えて、復習に集中' : 'Hold off on lessons — focus on reviews',
-      action: ''
-    });
-  } else if (m.lessonsNow > 0 && m.apprenticeCount < 80) {
-    items.push({
-      icon: '習',
-      priority: 'ok',
-      title: lang === 'ja'
-        ? `新しいレッスンが ${m.lessonsNow} 個`
-        : `${m.lessonsNow} new lessons available`,
-      meta: lang === 'ja' ? 'Apprentice にまだ余裕あり' : 'Apprentice ceiling has room',
-      action: 'WaniKani',
-      href: 'https://www.wanikani.com/lesson'
-    });
-  }
-
-  // Weak point rotation (day-of-week based)
-  const weakPoints = [
-    { en: 'Drill similar-looking kanji', ja: '形が似た漢字を練習する' },
-    { en: 'Quiz yourself on on\'yomi vs kun\'yomi readings', ja: '音読み・訓読みのクイズ' },
-    { en: 'Conjugate verbs in て-form', ja: '動詞のて形を活用する' },
-    { en: 'Review particles に vs で', ja: '助詞「に」「で」を復習' },
-    { en: 'Practice sentence-ending patterns', ja: '文末表現を練習する' }
-  ];
-  const dayIdx = new Date().getDay() % weakPoints.length;
-  const wp = weakPoints[dayIdx];
-  items.push({
-    icon: '弱',
-    priority: 'warn',
-    title: lang === 'ja' ? wp.ja : wp.en,
-    meta: lang === 'ja' ? '弱点ローテーション' : 'Weak-point of the day',
-    action: ''
-  });
-
-  // Next Tobira chapter
-  const tobiraDone = getState().manual.tobira.done;
-  const nextCh = [...Array(10).keys()].find(i => !tobiraDone.includes(i));
-  if (nextCh !== undefined) {
-    items.push({
-      icon: '読',
-      priority: 'ok',
-      title: lang === 'ja'
-        ? `Tobira 第${nextCh + 1}章を進める`
-        : `Continue Tobira Chapter ${nextCh + 1}`,
-      meta: lang === 'ja' ? '20分目安' : '~20 min target',
-      action: ''
-    });
-  }
-
-  // Pace warning
-  if (m.verdict === 'danger') {
-    items.push({
-      icon: '急',
-      priority: 'high',
-      title: lang === 'ja'
-        ? `試験まで ${m.requiredPace?.toFixed(1)} 日/レベル のペースが必要`
-        : `Need to hit ${m.requiredPace?.toFixed(1)} days/level to make it`,
-      meta: lang === 'ja'
-        ? `現在は ${m.avgDays?.toFixed(1) ?? '—'} 日/レベル`
-        : `Currently averaging ${m.avgDays?.toFixed(1) ?? '—'} days/level`,
-      action: ''
-    });
-  }
-
-  return items;
 }
 
 // ---- Templates ----
@@ -303,32 +202,6 @@ function headlineTemplate(m) {
   `;
 }
 
-function todayTemplate(items) {
-  const lang = getState().lang;
-  return `
-    <div class="today-widget">
-      <div class="today-widget-head">
-        <div class="today-widget-title">${lang === 'ja' ? '今日のタスク' : 'What should I do today?'}</div>
-        <div class="today-widget-sub">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-      </div>
-      <div class="today-list">
-        ${items.map(it => `
-          <div class="today-item priority-${it.priority}">
-            <div class="today-icon">${escapeHtml(it.icon)}</div>
-            <div class="today-body">
-              <div class="today-body-title">${escapeHtml(it.title)}</div>
-              ${it.meta ? `<div class="today-body-meta">${escapeHtml(it.meta)}</div>` : ''}
-            </div>
-            <div class="today-action">
-              ${it.action && it.href ? `<a href="${it.href}" target="_blank" rel="noopener">${escapeHtml(it.action)} →</a>` : escapeHtml(it.action || '')}
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `;
-}
-
 // Rough number of kanji expected at each JLPT level
 const EXAM_KANJI = { N5: 100, N4: 300, N3: 650, N2: 1000, N1: 2000 };
 
@@ -404,19 +277,21 @@ export function render(outlet) {
   function paint() {
     const m = computeMetrics();
     if (!m) {
-      outlet.innerHTML = noDataTemplate();
+      outlet.innerHTML = todayTemplate() + noDataTemplate(); // studying works without WaniKani
+      wireToday(outlet, paint);
       return;
     }
     const dailyK = pickDailyKanji();
-    const recs = buildRecommendations(m);
 
     outlet.innerHTML = `
+      ${todayTemplate()}
       ${identityTemplate()}
       ${headlineTemplate(m)}
-      ${todayTemplate(recs)}
       ${statsTemplate(m)}
       ${dailyKanjiTemplate(dailyK)}
     `;
+
+    wireToday(outlet, paint);
 
     // Bind editable fields
     bindEditable($('identityName'), 'identity.name');

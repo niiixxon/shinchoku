@@ -11,11 +11,17 @@ SHINCHOKU
 
 ## Features
 
-### 🏠 Home page
+### 今 Today page
+- **One button** starts a session of 5, 15 or 30 minutes: mistakes due, then conjugation, then reading. Five minutes counts as a full study day
+- **Weekly goal** of 5 days out of 7, shown ahead of the streak
+- **Mistake list** — what you miss comes back after 1, 3, 7, 14 and 30 days; another miss goes back to 1. You can add your own words, kanji, grammar and comprehension mistakes
+- **Restart** after 3 or more days away: at most 15 reviews a day, the rest spread over two weeks
+- **WaniKani advice** — no new lessons when Apprentice is over 100 or more than 50 reviews wait, otherwise 5 to 10
+
+### 🏠 Below Today
 - **Identity strip** — your name, motto, target, avatar (all editable via secret unlock mode)
 - **Pace verdict** — traffic-light status (🟢 On pace / 🟡 Slightly behind / 🔴 Behind pace) with projected level by exam day
 - **JLPT countdown** with composite readiness % (weighted WK / grammar / Tobira)
-- **"What should I do today?"** — generates 3–6 prioritized recommendations
 - **Daily kanji** — rotates through your known kanji deterministically each day
 - **Quick stats** grid
 
@@ -128,6 +134,10 @@ shinchoku/
         ├── words.js       ← words and sentences for the drills
         ├── lessons.js     ← the eight steps and the rule behind each answer
         ├── drill.js       ← questions, answer checking, progress
+        ├── question.js    ← the question card, and saving each answer
+        ├── mistakes.js    ← mistake list and review schedule
+        ├── plan.js        ← session blocks, weekly goal, WaniKani advice
+        ├── today.js       ← the Today card
         └── pages/
 ```
 
