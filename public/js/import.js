@@ -6,7 +6,7 @@ import { flush } from './server.js';
 import { applyTranslations, t } from './i18n.js';
 import { $, escapeHtml } from './utils.js';
 
-const ROWS = ['studyLog', 'milestones', 'studyDays', 'grammar', 'tobira'];
+const ROWS = ['studyLog', 'milestones', 'studyDays', 'grammar', 'tobira', 'conjugation'];
 
 function settingsUntouched() {
   const s = getState();

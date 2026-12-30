@@ -23,7 +23,8 @@ export const DEFAULTS = {
     milestones: [],
     sessions: [],
     studyLog: [],  // [{date, minutes, category}]
-    studyDays: []  // user-marked "I studied today" dates (YYYY-MM-DD)
+    studyDays: [], // user-marked "I studied today" dates (YYYY-MM-DD)
+    conjugation: { unlocked: 1, steps: {}, stats: {} } // see drill.js
   },
   sync: { version: null, dirty: false }, // see server.js
   cache: null

@@ -2,6 +2,7 @@
 // Used by Import, and when two devices saved at the same time.
 
 import { parseLocalDate, toLocalISO, safeImageUrl } from './utils.js';
+import { cleanProgress, mergeProgress, totalAnswers } from './drill.js';
 
 const text = (v, max) => (typeof v === 'string' ? v : '').slice(0, max);
 const list = v => (Array.isArray(v) ? v : []);
@@ -38,7 +39,8 @@ export function cleanManual(raw) {
       date: e.date, minutes: Math.min(1440, Math.round(Number(e.minutes))),
       category: /^[\w-]{1,20}$/.test(e.category) ? e.category : 'other', note: text(e.note, 1000)
     })),
-    studyDays: list(m.studyDays).map(cleanDate).filter(Boolean)
+    studyDays: list(m.studyDays).map(cleanDate).filter(Boolean),
+    conjugation: cleanProgress(m.conjugation)
   };
 }
 
@@ -55,13 +57,14 @@ export function mergeManual(current, incoming) {
     milestones: union(a.milestones, b.milestones, x => x.id),
     sessions: union(a.sessions, b.sessions, x => JSON.stringify(x)),
     studyLog: union(a.studyLog, b.studyLog, x => x.id),
-    studyDays: union(a.studyDays, b.studyDays, d => d).sort()
+    studyDays: union(a.studyDays, b.studyDays, d => d).sort(),
+    conjugation: mergeProgress(a.conjugation, b.conjugation)
   };
 }
 
 export function hasStudyData(manual) {
   const m = cleanManual(manual);
-  return [m.grammar, m.tobira.done, m.milestones, m.sessions, m.studyLog, m.studyDays].some(l => l.length > 0);
+  return [m.grammar, m.tobira.done, m.milestones, m.sessions, m.studyLog, m.studyDays].some(l => l.length > 0) || totalAnswers(m.conjugation) > 0;
 }
 
 // ---- Import ----
@@ -91,12 +94,11 @@ export function readExport(fileText) {
 // How many items the import would add, and how many are already here.
 export function previewImport(current, incoming) {
   const before = mergeManual(current, {}), after = mergeManual(current, incoming);
-  const row = pick => {
-    const added = pick(after).length - pick(before).length;
-    return { added, existing: pick(incoming).length - added };
-  };
+  const count = (b, a, i) => ({ added: a - b, existing: i - (a - b) });
+  const row = pick => count(pick(before).length, pick(after).length, pick(incoming).length);
   return {
     studyLog: row(m => m.studyLog), milestones: row(m => m.milestones), studyDays: row(m => m.studyDays),
-    grammar: row(m => m.grammar), tobira: row(m => m.tobira.done)
+    grammar: row(m => m.grammar), tobira: row(m => m.tobira.done),
+    conjugation: count(...[before, after, incoming].map(m => totalAnswers(m.conjugation)))
   };
 }

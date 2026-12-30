@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeManual, previewImport, readExport, isPrefilled, cleanManual } from '../public/js/merge.js';
+import { mergeManual, previewImport, readExport, isPrefilled, cleanManual, hasStudyData } from '../public/js/merge.js';
 
 const file = extra => JSON.stringify({ manual: {
   grammar: [{ name: 'てform', date: '2026-05-01', level: 'N5' }, { name: 'ながら', date: '2026-06-02', level: 'N4' }],
@@ -48,4 +48,15 @@ test('recognises the patterns v2 filled in', () => {
 
 test('rejects files that are not exports', () => {
   for (const bad of ['[]', '{}', 'null', 'hello']) assert.throws(() => readExport(bad));
+});
+
+test('conjugation progress survives import, export and a conflict', () => {
+  const conjugation = { unlocked: 3, steps: { 1: { n: 30, last: '1'.repeat(20) } }, stats: { 'te|む': { n: 2, last: '10' } } };
+  const { manual } = readExport(file({ conjugation }));
+  assert.deepEqual(manual.conjugation, conjugation);
+  assert.deepEqual(previewImport({}, manual).conjugation, { added: 30, existing: 0 });
+  assert.deepEqual(previewImport(manual, manual).conjugation, { added: 0, existing: 30 });
+  assert.deepEqual(mergeManual(manual, {}).conjugation, conjugation); // an export from before Phase 2
+  assert.equal(hasStudyData({}), false);
+  assert.equal(hasStudyData({ conjugation }), true);
 });

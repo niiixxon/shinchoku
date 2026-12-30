@@ -93,6 +93,7 @@ export const emptyProgress = () => ({ unlocked: 1, steps: {}, stats: {} });
 const add = (entry, ok) => ({ n: (entry?.n || 0) + 1, last: ((entry?.last || '') + (ok ? '1' : '0')).slice(-RECENT) });
 const right = last => [...last].filter(c => c === '1').length;
 export const accuracy = last => (last ? right(last) / last.length : null);
+export const totalAnswers = progress => Object.values(progress?.steps || {}).reduce((sum, e) => sum + e.n, 0);
 export const stepOf = form => STEPS.find(s => s.forms.includes(form));
 
 const passed = entry => Boolean(entry) && entry.last.length === RECENT && right(entry.last) >= UNLOCK_CORRECT;
