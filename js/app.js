@@ -3,7 +3,7 @@
 import { getState, set, save, resetAll, subscribe } from './state.js';
 import { syncAll } from './api.js';
 import { t, applyTranslations, setLanguage } from './i18n.js';
-import { $, escapeHtml, todayISO } from './utils.js';
+import { $, escapeHtml, todayISO, APP_VERSION } from './utils.js';
 import { initRouter, navigate } from './router.js';
 import { initUnlock } from './unlock.js';
 
@@ -283,6 +283,7 @@ function wireStreakBanner() {
 
 
 async function boot() {
+  $('appVersion').textContent = 'v' + APP_VERSION;
   applyTheme();
   applyTranslations();
   wireLanguage();
