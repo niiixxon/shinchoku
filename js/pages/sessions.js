@@ -20,9 +20,43 @@ const CATEGORIES = [
 const WEEKLY_TARGET_MINUTES = 280; // ~40 min/day average
 
 // Stopwatch state (lives in module scope, not persisted)
-let stopwatchSec = 0;
+// Elapsed time comes from a start timestamp, so throttled or missed ticks don't lose time.
+let stopwatchStartedAt = null; // ms timestamp while running, null when paused
+let stopwatchBankedMs = 0;     // time from earlier runs, before the last pause
 let stopwatchInt = null;
-let stopwatchRunning = false;
+let stopwatchCat = null;
+
+function stopwatchSeconds() {
+  const running = stopwatchStartedAt === null ? 0 : Date.now() - stopwatchStartedAt;
+  return Math.floor((stopwatchBankedMs + running) / 1000);
+}
+
+// Pages are re-rendered while the stopwatch runs, so find the elements every time.
+function tickStopwatch() {
+  const display = $('stopwatchDisplay');
+  if (!display) return;
+  const sec = stopwatchSeconds();
+  display.textContent = fmtTime(sec);
+  $('swStop').disabled = sec === 0;
+  $('swReset').disabled = sec === 0;
+}
+
+function startStopwatch() {
+  stopwatchStartedAt = Date.now();
+  stopwatchInt = setInterval(tickStopwatch, 500);
+}
+
+function pauseStopwatch() {
+  if (stopwatchStartedAt !== null) stopwatchBankedMs += Date.now() - stopwatchStartedAt;
+  stopwatchStartedAt = null;
+  clearInterval(stopwatchInt);
+  stopwatchInt = null;
+}
+
+function resetStopwatch() {
+  pauseStopwatch();
+  stopwatchBankedMs = 0;
+}
 
 // Current parser results being reviewed
 let parsedResults = null;
@@ -122,6 +156,8 @@ function ringTemplate(stats) {
 
 function stopwatchTemplate() {
   const lang = getState().lang;
+  const stopwatchRunning = stopwatchStartedAt !== null;
+  const stopwatchSec = stopwatchSeconds();
   return `
     <div class="stopwatch-card">
       <div class="stopwatch-title">${lang === 'ja' ? 'ストップウォッチ' : 'Stopwatch'}</div>
@@ -415,42 +451,32 @@ export function render(outlet) {
   }
 
   function wireStopwatch() {
-    const display = $('stopwatchDisplay');
     const startBtn = $('swStart');
     const stopBtn = $('swStop');
     const resetBtn = $('swReset');
     const catSel = $('swCat');
     if (!startBtn) return;
 
+    // Keep the chosen category when the page re-renders
+    if (stopwatchCat) catSel.value = stopwatchCat;
+    catSel.addEventListener('change', () => { stopwatchCat = catSel.value; });
+
     startBtn.addEventListener('click', () => {
-      if (stopwatchRunning) {
-        clearInterval(stopwatchInt);
-        stopwatchInt = null;
-        stopwatchRunning = false;
-      } else {
-        stopwatchRunning = true;
-        stopwatchInt = setInterval(() => {
-          stopwatchSec++;
-          if (display) display.textContent = fmtTime(stopwatchSec);
-        }, 1000);
-      }
+      if (stopwatchStartedAt !== null) pauseStopwatch();
+      else startStopwatch();
       paint(); // re-render to update button label
     });
 
     if (stopBtn) stopBtn.addEventListener('click', () => {
-      if (stopwatchInt) { clearInterval(stopwatchInt); stopwatchInt = null; }
-      const mins = Math.max(1, Math.round(stopwatchSec / 60));
+      const mins = Math.max(1, Math.round(stopwatchSeconds() / 60));
       const cat = catSel ? catSel.value : 'session';
       addLogEntry({ date: todayISO(), minutes: mins, category: cat, note: '' });
-      stopwatchSec = 0;
-      stopwatchRunning = false;
+      resetStopwatch();
       paint();
     });
 
     if (resetBtn) resetBtn.addEventListener('click', () => {
-      if (stopwatchInt) { clearInterval(stopwatchInt); stopwatchInt = null; }
-      stopwatchSec = 0;
-      stopwatchRunning = false;
+      resetStopwatch();
       paint();
     });
   }
@@ -535,7 +561,6 @@ export function render(outlet) {
   window.addEventListener('langchange', onLang);
 
   return () => {
-    if (stopwatchInt) { clearInterval(stopwatchInt); stopwatchInt = null; }
     window.removeEventListener('datachange', onData);
     window.removeEventListener('langchange', onLang);
   };
