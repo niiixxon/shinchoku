@@ -4,6 +4,7 @@ import { isConfigured, isSignedIn, signIn, signOut, clearOldAttempts } from './a
 import { lockPage } from './lock-page.js';
 import { json } from './http.js';
 import { readState, writeState } from './state.js';
+import { passagesApi } from './passages.js';
 import { isPart, syncPart, readWaniKani, SyncError } from './wanikani.js';
 
 const APP_CSP = [
@@ -15,7 +16,7 @@ const APP_CSP = [
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"
 ].join('; ');
 
-async function handle(request, env) {
+async function handle(request, env, ctx) {
   const url = new URL(request.url);
   const { pathname } = url;
   const isRead = request.method === 'GET' || request.method === 'HEAD';
@@ -38,17 +39,18 @@ async function handle(request, env) {
     return isRead && pathname === '/' ? lockPage() : json({ error: 'signed_out' }, 401);
   }
 
-  if (pathname.startsWith('/api/')) return api(request, env, pathname);
+  if (pathname.startsWith('/api/')) return api(request, env, ctx, pathname);
   if (!isRead) return json({ error: 'method_not_allowed' }, 405);
 
   const asset = await env.ASSETS.fetch(request);
   const res = new Response(asset.body, asset);
-  res.headers.set('Cache-Control', 'private, no-cache'); // always check the session again
+  // Always check the session again, except for the tokenizer's large public files
+  res.headers.set('Cache-Control', pathname.startsWith('/vendor/') && asset.ok ? 'private, max-age=2592000' : 'private, no-cache');
   res.headers.set('Content-Security-Policy', APP_CSP);
   return res;
 }
 
-async function api(request, env, pathname) {
+async function api(request, env, ctx, pathname) {
   const route = `${request.method} ${pathname}`;
   if (route === 'GET /api/data') {
     const [state, wk] = await Promise.all([readState(env), readWaniKani(env)]);
@@ -56,6 +58,7 @@ async function api(request, env, pathname) {
   }
   if (route === 'GET /api/state') return json(await readState(env));
   if (route === 'PUT /api/state') return writeState(request, env);
+  if (pathname.startsWith('/api/passages')) return passagesApi(request, env, ctx, pathname);
   if (route === 'POST /api/signout') return signOut(env, false);
   if (route === 'POST /api/signout-all') return signOut(env, true);
 
@@ -72,10 +75,10 @@ async function api(request, env, pathname) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     let res;
     try {
-      res = await handle(request, env);
+      res = await handle(request, env, ctx);
     } catch (e) {
       console.error(e);
       res = json({ error: 'server_error' }, 500);
