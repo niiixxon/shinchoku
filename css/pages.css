@@ -998,35 +998,6 @@ body[data-lang="ja"] .share-name { font-family: 'Noto Serif JP', serif; }
 .share-target { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--ink-mute); text-align: right; letter-spacing: 0.04em; }
 .share-target strong { display: block; font-family: 'Fraunces', serif; font-size: 0.9rem; color: var(--ink); font-weight: 500; margin-bottom: 0.15rem; letter-spacing: -0.02em; }
 
-/* Link share area */
-.public-link-area {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  padding: 1.25rem 1.5rem;
-  margin-bottom: 1.5rem;
-}
-.public-link-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-.public-link-input {
-  flex: 1; min-width: 200px;
-  font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
-  padding: 0.55rem 0.8rem; border: 1px solid var(--line); background: var(--bg); color: var(--ink-soft);
-  border-radius: 2px;
-}
-.public-link-input:focus { outline: none; border-color: var(--accent); }
-
-/* ---- Public mode (URL has ?public=1) ----
-   Strip out app chrome, present share card only */
-body.public-mode header,
-body.public-mode .app-footer,
-body.public-mode #settingsModal,
-body.public-mode #unlockBadge,
-body.public-mode #loading,
-body.public-mode .share-actions,
-body.public-mode .public-link-area,
-body.public-mode .page-title-row { display: none !important; }
-body.public-mode #appView { padding-top: 2rem; }
-body.public-mode .share-card { max-width: 900px; margin-top: 2rem; }
-
 @media (max-width: 700px) {
   .share-card { aspect-ratio: auto; padding: 1.5rem; }
   .share-stats { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }

@@ -2,7 +2,7 @@
 
 import { getState } from '../state.js';
 import { t } from '../i18n.js';
-import { $, escapeHtml, daysBetween, formatDate } from '../utils.js';
+import { $, escapeHtml, safeImageUrl, daysBetween, formatDate } from '../utils.js';
 import { SRS_STAGES } from '../api.js';
 import { bindEditable, bindAvatar } from '../editable.js';
 
@@ -223,13 +223,14 @@ function identityTemplate() {
   const name = id.name || (s.cache?.user?.username ?? '');
   const motto = lang === 'ja' ? id.motto : id.mottoEn;
   const target = lang === 'ja' ? id.target : id.targetEn;
-  const avatarStyle = id.avatar ? `background-image:url('${id.avatar}');` : '';
+  const avatar = safeImageUrl(id.avatar);
+  const avatarStyle = avatar ? `background-image:url('${avatar}');` : '';
   const avatarChar = name ? name.charAt(0).toUpperCase() : '人';
 
   return `
     <div class="identity">
       <div class="avatar" id="avatar" style="${avatarStyle}" title="${escapeHtml(t('unlock.active'))}">
-        ${id.avatar ? '' : escapeHtml(avatarChar)}
+        ${avatar ? '' : escapeHtml(avatarChar)}
       </div>
       <div class="identity-text">
         <div class="greeting">${lang === 'ja' ? 'ようこそ' : 'Welcome back'}</div>

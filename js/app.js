@@ -7,12 +7,6 @@ import { $, escapeHtml } from './utils.js';
 import { initRouter, navigate } from './router.js';
 import { initUnlock } from './unlock.js';
 
-// --- Public-mode detection ---
-function isPublicMode() {
-  const params = new URLSearchParams(window.location.search);
-  return params.get('public') === '1';
-}
-
 // --- Theme ---
 function applyTheme() {
   const theme = getState().theme || 'light';
@@ -290,17 +284,6 @@ async function boot() {
   wireSetup();
   wireSettings();
   initUnlock();
-
-  // Public-mode: render share page directly, skip API entirely
-  if (isPublicMode()) {
-    document.body.classList.add('public-mode');
-    setLoading(false);
-    showApp();
-    // Force-route to share
-    window.location.hash = '#/share';
-    initRouter();
-    return;
-  }
 
   if (!getState().apiKey) {
     showSetup();

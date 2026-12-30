@@ -2,37 +2,8 @@
 
 import { getState } from '../state.js';
 import { t } from '../i18n.js';
-import { $, escapeHtml, daysBetween, formatDate } from '../utils.js';
+import { $, escapeHtml, safeImageUrl, daysBetween } from '../utils.js';
 import { SRS_STAGES } from '../api.js';
-
-// Detect public-mode override from URL search params
-function getPublicData() {
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('public') !== '1') return null;
-  // Check if any data params present
-  const hasData = ['level','days','kanji','vocab','readiness','streak','verdict','name','motto','target','projected','wkTarget','avatar'].some(k => params.has(k));
-  if (!hasData) return null;
-  return {
-    name: params.get('name') || '',
-    motto: params.get('motto') || '',
-    target: params.get('target') || '',
-    avatar: params.get('avatar') || '',
-    level: parseInt(params.get('level'), 10) || 0,
-    wkTarget: parseInt(params.get('wkTarget'), 10) || 30,
-    days: parseInt(params.get('days'), 10) || 0,
-    kanji: parseInt(params.get('kanji'), 10) || 0,
-    vocab: parseInt(params.get('vocab'), 10) || 0,
-    readiness: parseInt(params.get('readiness'), 10) || 0,
-    streak: parseInt(params.get('streak'), 10) || 0,
-    verdict: params.get('verdict') || 'ok',
-    projected: parseInt(params.get('projected'), 10) || 0
-  };
-}
-
-export function isPublicMode() {
-  const params = new URLSearchParams(window.location.search);
-  return params.get('public') === '1';
-}
 
 // ---- Compute share data from live state ----
 function computeShareData() {
@@ -127,13 +98,14 @@ function cardTemplate(d) {
     ? (lang === 'ja' ? 'やや遅れ' : 'Slightly behind')
     : (lang === 'ja' ? 'ペース不足' : 'Behind pace');
 
-  const avatarStyle = d.avatar ? `background-image:url('${d.avatar}'); color:transparent;` : '';
+  const avatar = safeImageUrl(d.avatar);
+  const avatarStyle = avatar ? `background-image:url('${avatar}'); color:transparent;` : '';
   const avatarChar = d.name ? d.name.charAt(0).toUpperCase() : '人';
 
   return `
     <div class="share-card" id="shareCard">
       <div class="share-head">
-        <div class="share-avatar" style="${avatarStyle}">${d.avatar ? '' : escapeHtml(avatarChar)}</div>
+        <div class="share-avatar" style="${avatarStyle}">${avatar ? '' : escapeHtml(avatarChar)}</div>
         <div>
           <div class="share-name">${escapeHtml(d.name || (lang === 'ja' ? '日本語学習者' : 'Japanese learner'))}</div>
           ${d.motto ? `<div class="share-motto">"${escapeHtml(d.motto)}"</div>` : ''}
@@ -180,26 +152,6 @@ function cardTemplate(d) {
   `;
 }
 
-function buildPublicLink(d) {
-  const base = window.location.origin + window.location.pathname;
-  const params = new URLSearchParams({
-    public: '1',
-    name: d.name,
-    motto: d.motto || '',
-    target: d.target || '',
-    level: String(d.level),
-    wkTarget: String(d.wkTarget),
-    days: String(d.days),
-    kanji: String(d.kanji),
-    vocab: String(d.vocab),
-    readiness: String(d.readiness),
-    streak: String(d.streak),
-    verdict: d.verdict,
-    projected: String(d.projected)
-  });
-  return `${base}?${params.toString()}`;
-}
-
 async function downloadPng() {
   const card = $('shareCard');
   if (!card || !window.html2canvas) return;
@@ -235,18 +187,10 @@ async function downloadPng() {
 
 // ---- Render ----
 export function render(outlet) {
-  // Public mode override
-  const publicData = getPublicData();
-  const data = publicData || computeShareData();
+  const data = computeShareData();
   const lang = getState().lang;
 
-  if (publicData) {
-    document.body.classList.add('public-mode');
-  } else {
-    document.body.classList.remove('public-mode');
-  }
-
-  if (!data && !publicData) {
+  if (!data) {
     outlet.innerHTML = `<div class="page-placeholder"><div class="big-ja">—</div><h2>${t('sync.syncing')}</h2></div>`;
     return () => {};
   }
@@ -257,52 +201,18 @@ export function render(outlet) {
         <span class="page-title">${lang === 'ja' ? '共有' : 'Share'} <em>·</em></span>
         ${lang === 'ja' ? '' : '<span class="page-title-jp">共有</span>'}
       </div>
-      <div class="page-subtitle">${lang === 'ja' ? 'ステータスを世界に' : 'Your status, screenshot or link'}</div>
+      <div class="page-subtitle">${lang === 'ja' ? 'ステータスを画像で保存' : 'Your status as an image'}</div>
     </div>
 
-    ${publicData ? '' : `
-      <div class="share-actions">
-        <button class="btn btn-primary" id="dlBtn">${lang === 'ja' ? 'PNG をダウンロード' : 'Download PNG'} ↓</button>
-        <button class="btn" id="copyLinkBtn">${lang === 'ja' ? '公開リンクをコピー' : 'Copy public link'}</button>
-        <button class="btn btn-sm" id="openPublicBtn">${lang === 'ja' ? 'プレビュー' : 'Preview public view'} →</button>
-        <span class="meta">${lang === 'ja' ? '画像は1200×675で出力されます' : 'Exports at 1200×675 — Twitter/OG card size'}</span>
-      </div>
-    `}
+    <div class="share-actions">
+      <button class="btn btn-primary" id="dlBtn">${lang === 'ja' ? 'PNG をダウンロード' : 'Download PNG'} ↓</button>
+      <span class="meta">${lang === 'ja' ? '画像は1200×675で出力されます' : 'Exports at 1200×675 — Twitter/OG card size'}</span>
+    </div>
 
     ${cardTemplate(data)}
-
-    ${publicData ? '' : `
-      <div class="public-link-area">
-        <div style="font-family:'Fraunces',serif; font-size:1.05rem; margin-bottom:0.4rem;">${lang === 'ja' ? '公開リンク' : 'Your public link'}</div>
-        <div style="font-family:'JetBrains Mono',monospace; font-size:0.72rem; color:var(--ink-mute); margin-bottom:0.85rem;">${lang === 'ja' ? 'すべての数値がURLに埋め込まれます。APIキーは含まれません。' : 'All numbers embedded in the URL itself. No API key included. Anyone can open it.'}</div>
-        <div class="public-link-row">
-          <input class="public-link-input" id="publicLinkInput" type="text" readonly value="${escapeHtml(buildPublicLink(data))}">
-          <button class="btn btn-sm" id="copyLinkBtn2">${lang === 'ja' ? 'コピー' : 'Copy'}</button>
-        </div>
-      </div>
-    `}
   `;
 
-  // Wire actions (only in non-public mode)
-  if (!publicData) {
-    $('dlBtn')?.addEventListener('click', downloadPng);
-    const copyHandler = async () => {
-      const link = buildPublicLink(data);
-      try {
-        await navigator.clipboard.writeText(link);
-        flashToast(lang === 'ja' ? 'コピーしました ✓' : 'Copied ✓');
-      } catch (e) {
-        $('publicLinkInput')?.select();
-        document.execCommand('copy');
-        flashToast(lang === 'ja' ? 'コピーしました ✓' : 'Copied ✓');
-      }
-    };
-    $('copyLinkBtn')?.addEventListener('click', copyHandler);
-    $('copyLinkBtn2')?.addEventListener('click', copyHandler);
-    $('openPublicBtn')?.addEventListener('click', () => {
-      window.open(buildPublicLink(data), '_blank');
-    });
-  }
+  $('dlBtn')?.addEventListener('click', downloadPng);
 
   const onData = () => render(outlet);
   const onLang = () => render(outlet);
@@ -310,17 +220,7 @@ export function render(outlet) {
   window.addEventListener('langchange', onLang);
 
   return () => {
-    document.body.classList.remove('public-mode');
     window.removeEventListener('datachange', onData);
     window.removeEventListener('langchange', onLang);
   };
-}
-
-function flashToast(msg) {
-  const el = document.createElement('div');
-  el.textContent = msg;
-  el.style.cssText = 'position:fixed; bottom:1.5rem; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--paper); padding:0.6rem 1rem; border-radius:4px; font-family:JetBrains Mono,monospace; font-size:0.78rem; z-index:1000; opacity:0; transition:opacity 0.2s;';
-  document.body.appendChild(el);
-  requestAnimationFrame(() => { el.style.opacity = '1'; });
-  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 1600);
 }

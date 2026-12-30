@@ -38,6 +38,11 @@ export function escapeHtml(s) {
   ));
 }
 
+// Only inline base64 images may go into a CSS url(); anything else returns ''.
+export function safeImageUrl(url) {
+  return /^data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(url || '') ? url : '';
+}
+
 export function debounce(fn, ms = 300) {
   let t;
   return (...args) => {

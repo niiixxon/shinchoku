@@ -44,7 +44,6 @@ JLPT N3 Tracker
 ### 🔗 Share page
 - **Shareable status card** in 1200×675 (Twitter / OpenGraph size)
 - **Download PNG** for any social platform
-- **Public link** — URL with all your numbers embedded as parameters (no API key shared). Anyone opens it and sees a clean read-only view.
 
 ### 🎛 Extras
 - **Bilingual** — toggle English ↔ 日本語 anytime, every label translates
@@ -196,18 +195,11 @@ Motto and target are stored separately per language — edit them in EN mode and
 
 ---
 
-## Public sharing
+## Share card
 
 On the **Share** page:
 
 - **Download PNG** → exports the share card at 1200×675 (suitable for Twitter, LinkedIn, OpenGraph)
-- **Copy public link** → generates a URL with all your displayed numbers embedded as query parameters. Example:
-  ```
-  https://you.github.io/shinchoku/?public=1&name=...&level=9&days=194&...
-  ```
-  Anyone who opens this URL sees a clean read-only view of your stats. **Your API token is NEVER included.** The page never even tries to call WaniKani in public mode.
-
-- **Preview public view** → opens the public URL in a new tab so you can see what others will see
 
 ---
 
@@ -217,7 +209,6 @@ On the **Share** page:
 - No analytics, no telemetry, no third-party tracking scripts
 - WaniKani API is the only external service contacted, and only when you sync
 - `html2canvas` and `Chart.js` are loaded from public CDNs but do not transmit your data
-- The public share URL contains numbers only — never your token, never identifying info beyond what you've added (name/motto/target are optional)
 - Reset everything via **Settings → Disconnect & reset everything**
 
 ---
@@ -231,8 +222,6 @@ On the **Share** page:
 **Initial sync is slow** — The kanji garden, leech list, and review-history streak heatmap require fetching review_statistics, all kanji/vocab subjects up to your level, and reviews. At higher WK levels this is a one-time multi-second load; subsequent syncs are incremental.
 
 **PNG export looks blurry** — html2canvas exports at 2× by default. If you need higher resolution, edit the `scale: 2` value in `js/pages/share.js`.
-
-**Public link is too long** — That's expected (all your stats are URL-encoded). Most messengers/social platforms handle 2,000-char URLs fine. For shorter links, run them through any URL shortener (bit.ly, tinyurl).
 
 **Data export / import** — Settings → Export data downloads your manual logs (grammar, Tobira, milestones, sessions). To migrate to a new browser, paste the contents back into localStorage at key `shinchoku.v2`.
 
