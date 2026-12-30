@@ -19,6 +19,13 @@ SHINCHOKU
 - **Daily kanji** — rotates through your known kanji deterministically each day
 - **Quick stats** grid
 
+### 🔤 Verbs page
+- **Eight steps**, from verb groups to the causative-passive. Each has a short explanation, five examples and typed drills
+- The next step opens at **17 right in your last 20** (85%). Retries and "say aloud" don't count
+- Drills: type the form, fill the blank, go back to the dictionary form, say aloud
+- Answers in kana, kanji or romaji. A miss shows the rule, and the word comes back later
+- **Weak spots** by form and verb ending. Conjugation is plain code with unit tests, not AI
+
 ### 📈 Practice page
 - **Year-long streak heatmap** (GitHub-style) with current/best streak counters
 - **Apprentice ceiling gauge** with health zones (the SRS pacing tool)
@@ -117,6 +124,10 @@ shinchoku/
         ├── merge.js       ← cleans and merges data (import, two devices)
         ├── import.js      ← import preview
         ├── activity.js    ← study days and streak
+        ├── conjugate.js   ← conjugates verbs and adjectives
+        ├── words.js       ← words and sentences for the drills
+        ├── lessons.js     ← the eight steps and the rule behind each answer
+        ├── drill.js       ← questions, answer checking, progress
         └── pages/
 ```
 

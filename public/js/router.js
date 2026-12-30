@@ -4,6 +4,7 @@ import { $, escapeHtml } from './utils.js';
 
 const ROUTES = {
   home: () => import('./pages/home.js'),
+  verbs: () => import('./pages/verbs.js'),
   practice: () => import('./pages/practice.js'),
   goals: () => import('./pages/goals.js'),
   sessions: () => import('./pages/sessions.js'),
