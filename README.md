@@ -1,11 +1,10 @@
-# 進捗 Shinchoku — JLPT N3 Progress Tracker
+# 進捗 Shinchoku
 
-A personal dashboard for tracking your path to JLPT N3, built on the WaniKani API. Self-contained static site — no build step, no backend, no analytics, no tracking. Drop it on any static host.
+A private, single-user Japanese study app built on the WaniKani API. One Cloudflare Worker serves the site and its API, with study data in a D1 database. Signed-out visitors see only 進. No analytics, no tracking.
 
 ```
 進
 SHINCHOKU
-JLPT N3 Tracker
 ```
 
 ---
@@ -49,83 +48,47 @@ JLPT N3 Tracker
 - **Bilingual** — toggle English ↔ 日本語 anytime, every label translates
 - **Dark mode** — sumi-ink themed (☀/☾ button in header)
 - **Secret edit mode** — triple-click the 進 brand mark to unlock inline editing for your name, motto, target, and avatar (gold underline appears on editable fields; press × on the ✎ badge to lock)
-- **Mobile responsive** — hamburger nav, scaled typography
-- **Offline-friendly** — caches your last sync; works without WaniKani briefly
+- **Mobile responsive** — bottom tab bar, scaled typography
+- **Offline-friendly** — keeps a copy in the browser; changes made offline are saved to the server later
 
 ---
 
 ## Setup
 
-1. **Get a WaniKani API token.** Go to https://www.wanikani.com/settings/personal_access_tokens and click "Generate a new token." Read-only permissions are sufficient.
-2. **Open the site.** Either host it (see below) or open `index.html` locally.
-3. **Paste your token.** Confirm the JLPT exam date (defaults to December 6, 2026). Click **Connect WaniKani →**.
-
-Your API token is stored only in your browser's `localStorage`. It is sent only to WaniKani's servers over HTTPS. No analytics, no third-party servers.
-
----
-
-## Deployment
-
-### Option 1 — GitHub Pages (recommended, free, custom domain support)
+You need a free Cloudflare account and a [WaniKani API token](https://www.wanikani.com/settings/personal_access_tokens) (read-only is enough).
 
 ```bash
-# 1. Create a new repo on GitHub (e.g. "shinchoku" or "japanese-tracker")
-# 2. Clone it locally and copy all files in
-git clone https://github.com/YOUR-USERNAME/shinchoku.git
-cd shinchoku
-cp -r /path/to/downloaded/* .
-
-# 3. Push everything
-git add .
-git commit -m "Initial deploy"
-git push origin main
+npm install
+npx wrangler login
+npx wrangler d1 create shinchoku      # copy the printed database_id into wrangler.jsonc
+npx wrangler d1 migrations apply shinchoku --remote
+npx wrangler deploy                   # locked until the secrets below are set
 ```
 
-Then in the GitHub web UI:
-- Go to **Settings → Pages**
-- **Source:** Deploy from a branch
-- **Branch:** `main` / `(root)`
-- Click **Save**
-
-After about a minute, your site is live at `https://YOUR-USERNAME.github.io/shinchoku/`
-
-To use a custom domain (e.g. `tracker.example.com`):
-- Add a `CNAME` file at the repo root containing just your domain (one line)
-- Configure DNS at your registrar: CNAME record pointing to `YOUR-USERNAME.github.io`
-- In **Settings → Pages → Custom domain**, enter your domain
-
-### Option 2 — Vercel (zero-config, ~30 seconds)
-
-1. Go to https://vercel.com/new
-2. Drag and drop the folder containing `index.html`
-3. Done. Live URL printed immediately.
-
-### Option 3 — Netlify Drop (no account needed)
-
-1. Visit https://app.netlify.com/drop
-2. Drag the folder onto the page
-3. Live URL printed immediately. Optionally claim it with a free Netlify account to set a custom name.
-
-### Option 4 — Local only
-
-Double-click `index.html` and it opens in your browser. After your first WaniKani sync, all data caches locally and the app works offline (until the cache becomes stale).
-
-### Option 5 — Self-hosted server (any static host)
-
-`index.html` is the entry point. Serve the folder with any static file server:
+Then set the secrets, one at a time:
 
 ```bash
-# Python
-python3 -m http.server 8000
-
-# Node
-npx serve .
-
-# Caddy (one-line)
-caddy file-server --listen :8000
+node scripts/hash-passphrase.mjs | npx wrangler secret put PASSPHRASE_HASH
+openssl rand -base64 48 | npx wrangler secret put COOKIE_KEY
+npx wrangler secret put WANIKANI_TOKEN
 ```
 
-Then visit http://localhost:8000
+Open the address `wrangler deploy` printed, triple-tap 進 and type the passphrase. To bring data over from v2, use Settings → Export data in the old copy and Settings → Import data in the new one.
+
+- **Change the passphrase:** run the `PASSPHRASE_HASH` command again. This also signs out every device.
+- **Deploy a new version:** `npx wrangler d1 migrations apply shinchoku --remote`, then `npx wrangler deploy`.
+
+### Run it locally
+
+Put `PASSPHRASE_HASH`, `COOKIE_KEY` and `WANIKANI_TOKEN` in a file named `.dev.vars` (ignored by git), as `NAME=value` lines. Then:
+
+```bash
+npx wrangler d1 migrations apply shinchoku --local
+npm run dev
+npm test
+```
+
+Use Chrome or Firefox for `localhost`. Safari refuses secure cookies there.
 
 ---
 
@@ -133,30 +96,28 @@ Then visit http://localhost:8000
 
 ```
 shinchoku/
-├── index.html              ← app shell + nav
-├── README.md               ← this file
-├── css/
-│   ├── base.css           ← design tokens, themes, layout
-│   ├── components.css     ← buttons, cards, tags, tooltips
-│   └── pages.css          ← per-page styles
-├── js/
-│   ├── app.js             ← boot + wiring
-│   ├── state.js           ← state + localStorage + pub/sub
-│   ├── api.js             ← WaniKani fetcher (paginated)
-│   ├── i18n.js            ← EN/JA translations
-│   ├── router.js          ← hash router (lazy page loading)
-│   ├── utils.js           ← shared helpers
-│   ├── unlock.js          ← secret edit-mode unlock
-│   ├── editable.js        ← contenteditable wiring
-│   ├── parser.js          ← session text parser (regex engine)
-│   └── pages/
-│       ├── home.js
-│       ├── practice.js
-│       ├── goals.js
-│       ├── sessions.js
-│       └── share.js
-└── data/
-    └── jlpt-kanji.json    ← JLPT N5/N4/N3 kanji lists
+├── wrangler.jsonc         ← Cloudflare configuration
+├── migrations/            ← database schema
+├── scripts/               ← passphrase hashing
+├── test/                  ← unit tests (npm test)
+├── worker/                ← runs on Cloudflare, before every file
+│   ├── index.js           ← routes, daily sync
+│   ├── auth.js            ← session cookie, sign-in, guess limit
+│   ├── lock-page.js       ← what signed-out visitors see
+│   ├── state.js           ← saves study data
+│   └── wanikani.js        ← WaniKani sync and daily review counts
+└── public/                ← the app; only served when signed in
+    ├── index.html
+    ├── css/
+    ├── data/jlpt-kanji.json
+    └── js/
+        ├── app.js         ← boot + wiring
+        ├── state.js       ← state + browser copy
+        ├── server.js      ← loads, saves and syncs through the Worker
+        ├── merge.js       ← cleans and merges data (import, two devices)
+        ├── import.js      ← import preview
+        ├── activity.js    ← study days and streak
+        └── pages/
 ```
 
 External dependencies (all loaded from public CDNs, no install needed):
@@ -164,7 +125,7 @@ External dependencies (all loaded from public CDNs, no install needed):
 - **html2canvas 1.4** — PNG export for share page
 - **Google Fonts** — Fraunces, Geist, JetBrains Mono, Noto Serif/Sans JP
 
-No build step, no bundler, no `package.json`, no `node_modules`. Just ES modules served as-is.
+No build step for the site: plain ES modules served as they are. npm is only used for Wrangler, Cloudflare's tool.
 
 ---
 
@@ -172,15 +133,15 @@ No build step, no bundler, no `package.json`, no `node_modules`. Just ES modules
 
 | What | Where |
 |------|-------|
-| JLPT exam date | Settings → JLPT N3 Exam Date |
+| JLPT level and exam date | Settings |
 | Tobira version | Settings → Tobira book version |
 | WaniKani target level | Settings → WaniKani level target |
-| Weekly study target | edit `WEEKLY_TARGET_MINUTES` in `js/pages/sessions.js` |
-| Default motto / target | edit `DEFAULTS.identity` in `js/state.js` |
+| Weekly study target | edit `WEEKLY_TARGET_MINUTES` in `public/js/pages/sessions.js` |
+| Default motto / target | edit `DEFAULTS.identity` in `public/js/state.js` |
 | Add grammar patterns | type and Enter on Home or via the session parser |
-| JLPT kanji lists | edit `data/jlpt-kanji.json` directly |
-| Roadmap phases | edit `phases` array in `js/pages/goals.js` |
-| Theme colors | edit CSS variables at the top of `css/base.css` |
+| JLPT kanji lists | edit `public/data/jlpt-kanji.json` directly |
+| Roadmap phases | edit `phases` array in `public/js/pages/goals.js` |
+| Theme colors | edit CSS variables at the top of `public/css/base.css` |
 
 ---
 
@@ -205,25 +166,28 @@ On the **Share** page:
 
 ## Privacy & security
 
-- API token lives in `localStorage` only, scoped to this origin
-- No analytics, no telemetry, no third-party tracking scripts
-- WaniKani API is the only external service contacted, and only when you sync
-- `html2canvas` and `Chart.js` are loaded from public CDNs but do not transmit your data
-- Reset everything via **Settings → Disconnect & reset everything**
+- Every request goes through the Worker first. Without a valid session, all files and API routes are refused.
+- The passphrase is stored only as a salted hash. Five wrong guesses block an address for 15 minutes.
+- Sessions last 90 days. "Sign out all devices" in Settings ends them all at once.
+- The WaniKani token is a Worker secret and never reaches the browser.
+- The browser keeps a copy of your study data, which Sign out removes once it is saved. After "Sign out all devices", other devices keep their copy until they sign in and sign out.
+- `html2canvas`, `Chart.js` and the fonts load from public CDNs.
 
 ---
 
 ## Troubleshooting
 
-**"Invalid API token"** — Regenerate at https://www.wanikani.com/settings/personal_access_tokens. Make sure you copied the full UUID format token.
+**"WaniKani rejected the API token"** — Create a new token and run `npx wrangler secret put WANIKANI_TOKEN` again.
 
-**"Rate limited by WaniKani"** — Free tier allows 60 requests/minute. Initial sync makes several paginated requests; wait a minute and click the ↻ button.
+**"Rate limited by WaniKani"** — Wait a minute and tap ↻.
 
-**Initial sync is slow** — The kanji garden, leech list, and review-history streak heatmap require fetching review_statistics, all kanji/vocab subjects up to your level, and reviews. At higher WK levels this is a one-time multi-second load; subsequent syncs are incremental.
+**"The server isn't set up yet"** when signing in — `PASSPHRASE_HASH` or `COOKIE_KEY` is missing. See Setup.
 
-**PNG export looks blurry** — html2canvas exports at 2× by default. If you need higher resolution, edit the `scale: 2` value in `js/pages/share.js`.
+**Error 1102 (exceeded resource limits)** — The free plan allows 10 ms of CPU per request. Try again; if it keeps happening at sign-in, lower `ITERATIONS` in `worker/passphrase.js`, use a longer passphrase and set `PASSPHRASE_HASH` again.
 
-**Data export / import** — Settings → Export data downloads your manual logs (grammar, Tobira, milestones, sessions). To migrate to a new browser, paste the contents back into localStorage at key `shinchoku.v2`.
+**PNG export looks blurry** — html2canvas exports at 2× by default. If you need higher resolution, edit the `scale: 2` value in `public/js/pages/share.js`.
+
+**Data export / import** — Settings → Export data saves your sessions, milestones, grammar, Tobira chapters and settings. Import data previews a file, then adds only what is new.
 
 **Date picker / number input issues on iOS Safari** — known quirks of mobile Safari. Tap the field once to focus, again to open the native picker.
 
