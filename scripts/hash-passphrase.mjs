@@ -8,9 +8,9 @@ function ask(label) {
   return new Promise(resolve => {
     const { stdin, stderr } = process;
     if (!stdin.isTTY) { stderr.write('Run this in a terminal.\n'); process.exit(1); }
-    stderr.write(label);
-    stdin.setRawMode(true);
+    stdin.setRawMode(true); // hide typing before the prompt appears
     stdin.setEncoding('utf8');
+    stderr.write(label);
     stdin.resume();
     let value = '';
     const onData = chunk => {
