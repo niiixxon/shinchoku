@@ -5,7 +5,7 @@ import { getState, set } from './state.js';
 const TRANSLATIONS = {
   en: {
     'brand.tag': 'JLPT {exam} Tracker',
-    'nav.home': 'Home',
+    'nav.home': 'Today',
     'nav.verbs': 'Verbs',
     'nav.practice': 'Practice',
     'nav.goals': 'Goals',
@@ -40,6 +40,7 @@ const TRANSLATIONS = {
     'import.grammar': 'Grammar patterns',
     'import.tobira': 'Tobira chapters',
     'import.conjugation': 'Conjugation answers',
+    'import.mistakes': 'Mistake list',
     'import.existing': 'already here',
     'import.skipPrefilled': 'Skip the {n} grammar patterns that v2 filled in by itself',
     'import.settings': 'Also use the name, motto, picture and goals from this file',
@@ -72,7 +73,7 @@ const TRANSLATIONS = {
   },
   ja: {
     'brand.tag': 'JLPT {exam} 進捗',
-    'nav.home': 'ホーム',
+    'nav.home': '今日',
     'nav.verbs': '活用',
     'nav.practice': '練習',
     'nav.goals': '目標',
@@ -107,6 +108,7 @@ const TRANSLATIONS = {
     'import.grammar': '文法項目',
     'import.tobira': 'Tobira 章',
     'import.conjugation': '活用の解答',
+    'import.mistakes': '間違いリスト',
     'import.existing': '件は登録済み',
     'import.skipPrefilled': 'v2 が自動で入れた文法 {n} 件を除く',
     'import.settings': '名前・モットー・画像・目標もこのファイルから使う',
