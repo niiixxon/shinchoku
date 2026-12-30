@@ -5,9 +5,12 @@ import { mergeManual, hasStudyData } from './merge.js';
 import { t } from './i18n.js';
 import { escapeHtml } from './utils.js';
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(message, { error, detail } = {}) { super(message); this.code = error; this.detail = detail; }
+}
 
-async function api(method, path, body) {
+// `code` is the Worker's short name for the problem
+export async function api(method, path, body) {
   const res = await fetch(path, {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : {},
@@ -18,7 +21,7 @@ async function api(method, path, body) {
     return new Promise(() => {});
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok && res.status !== 409) throw new ApiError(data.message || `${t('error.server')} (${res.status})`);
+  if (!res.ok && res.status !== 409) throw new ApiError(data.message || `${t('error.server')} (${res.status})`, data);
   return { status: res.status, data };
 }
 

@@ -64,6 +64,7 @@ export function todayTemplate() {
     <div class="td-lengths" role="group" aria-label="${L('Session length', '学習時間')}">${LENGTHS.map(n => `<button class="btn${n === sessionLength ? ' on' : ''}" data-length="${n}" aria-pressed="${n === sessionLength}">${n} ${L('min', '分')}</button>`).join('')}</div>
     <a class="btn btn-primary td-start" href="#/session">${L("Start today's session", '今日の学習を始める')}</a>`}
     <a class="td-list" href="#/mistakes"><span>${due ? L(`${due} ${due === 1 ? 'mistake' : 'mistakes'} to review today`, `今日の復習：${due}件`) : L('No mistakes to review today', '今日の復習はありません')}</span><span>${L(`Mistake list (${activeMistakes(manual.mistakes).length})`, `間違いリスト（${activeMistakes(manual.mistakes).length}）`)} →</span></a>
+    <a class="td-list td-read" href="#/read"><span>${L('Read a short passage', '短い文章を読む')}</span><span>${L('Read and quiz', '読解とクイズ')} →</span></a>
     ${waniKaniTemplate()}
   </section>`;
 }

@@ -129,7 +129,7 @@ export async function passagesApi(request, env, ctx, pathname) {
   if (pathname === '/api/passages') {
     if (method === 'GET') return listPassages(env);
     if (method === 'POST') {
-      // Finished and saved even if the phone goes to sleep meanwhile
+      // If the phone goes to sleep, Cloudflare still allows about 30 seconds to finish and save
       const work = createPassage(request, env);
       ctx?.waitUntil(work.catch(() => {}));
       return work;

@@ -1566,3 +1566,56 @@ details.vb-block summary { cursor: pointer; min-height: 44px; display: flex; ali
 .ms-foot { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .ms-foot summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 0.85rem; color: var(--ink-soft); }
 .ms-foot .btn { min-height: 44px; }
+
+/* ========== READ AND QUIZ ========== */
+.rd-sources a { color: var(--accent); }
+.vb-recall.vb-asked { font-size: 1.2rem; line-height: 1.9; }
+.rd-note { margin: -0.5rem 0 1rem; }
+.rd-modes { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; font-size: 0.82rem; color: var(--ink-mute); }
+.rd-modes .filter-pill { min-height: 44px; }
+.rd-title { font-size: 1.1rem; font-weight: 600; line-height: 2.2; margin-bottom: 0.5rem; }
+.rd-text { font-size: 1.35rem; line-height: 2.5; overflow-wrap: anywhere; }
+.rd-word { cursor: pointer; border-radius: 3px; padding: 0.35rem 0; -webkit-tap-highlight-color: transparent; }
+.rd-word:focus-visible { outline: 2px solid var(--accent); }
+.rd-word.open { background: var(--surface-2); }
+.rd-word.f-tap { border-bottom: 1px dotted var(--ink-mute); }
+.f-tap rt, .f-none rt { visibility: hidden; }
+.rd-word.open rt { visibility: visible; }
+.rd-mark { background: color-mix(in srgb, var(--gold) 28%, transparent); padding: 0.35rem 0; border-radius: 0; }
+.rd-number { color: var(--accent); font-size: 0.7em; }
+.rd.has-sheet { padding-bottom: 14rem; }
+.rd-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; background: var(--paper); border-top: 1px solid var(--line); box-shadow: 0 -6px 18px rgba(0,0,0,0.12); max-height: 45vh; overflow-y: auto; }
+.rd-sheet-in { position: relative; max-width: 640px; margin: 0 auto; padding: 0.9rem 1.25rem max(0.9rem, env(safe-area-inset-bottom, 0px)); }
+.rd-close { position: absolute; top: 0.4rem; right: 0.6rem; min-width: 44px; min-height: 44px; font-size: 1.3rem; }
+.rd-sheet-word { font-size: 1.5rem; padding-right: 3rem; }
+.rd-sheet-word span span { font-size: 1.05rem; color: var(--ink-soft); }
+.rd-senses { padding-left: 1.3rem; margin: 0.3rem 0; }
+.rd-senses li { line-height: 1.6; }
+.rd-steps { list-style: none; margin: 0.4rem 0; }
+.rd-steps li { line-height: 1.8; }
+.rd-wrong { min-height: 44px; padding-left: 0; font-size: 0.82rem; color: var(--ink-mute); }
+.rd-fix { display: flex; gap: 0.6rem; margin-top: 0.5rem; }
+.rd-fix .vb-input { flex: 2; min-width: 0; margin: 0; font-size: 1.05rem; }
+.rd-recall { font-size: 1.05rem; text-align: left; line-height: 1.8; margin-top: 0.75rem; resize: vertical; }
+.rd-question { font-size: 1.15rem; line-height: 2.2; }
+.rd-english { font-size: 0.88rem; color: var(--ink-soft); }
+.rd-english summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--ink-mute); }
+.rd-options { display: flex; flex-direction: column; gap: 0.6rem; margin: 0.75rem 0 1rem; }
+.rd-option { min-height: 52px; padding: 0.4rem 1rem; font-size: 1.05rem; line-height: 2.1; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.rd-option.on { border-color: var(--accent); background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
+.rd-submit { width: 100%; }
+.rd-submit:disabled { opacity: 0.45; cursor: default; }
+.rd-answer { font-size: 1.15rem; line-height: 2.1; }
+.rd-quote { padding-left: 0.75rem; border-left: 2px solid var(--gold); line-height: 1.9; }
+.rd-mine { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0.75rem; }
+.rd-error { border-color: var(--accent); }
+.rd-list { list-style: none; margin-top: 1rem; }
+.rd-wait { text-align: center; margin-top: 1.5rem; }
+.rd-spinner { width: 28px; height: 28px; margin: 0.5rem auto 1rem; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: rd-spin 0.9s linear infinite; }
+@keyframes rd-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .rd-spinner { animation-duration: 4s; } }
+.rd-check-bar { margin: 1rem 0; }
+.rd-kanji { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 0.5rem; }
+.rd-kanji .btn { min-height: 60px; padding: 0; font-size: 1.7rem; font-family: 'Noto Serif JP', serif; }
+.rd-kanji .btn.on { background: var(--green); border-color: var(--green); color: white; }
+@media (max-width: 900px) { .rd-sheet { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); } }
