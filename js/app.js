@@ -73,9 +73,15 @@ function showSetup() {
   $('appView').style.display = 'none';
   setLoading(false);
 }
+let appWired = false;
 function showApp() {
   $('setupView').style.display = 'none';
   $('appView').style.display = 'block';
+  // Runs on reload and after first connect, but must only add listeners once
+  if (appWired) return;
+  appWired = true;
+  wireSyncButton();
+  wireStreakBanner();
 }
 
 function wireSetup() {
@@ -291,8 +297,6 @@ async function boot() {
   }
 
   showApp();
-  wireSyncButton();
-  wireStreakBanner();
 
   if (getState().cache) {
     // Show cached data immediately, sync in background
