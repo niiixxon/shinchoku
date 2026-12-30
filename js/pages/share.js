@@ -3,7 +3,7 @@
 import { getState } from '../state.js';
 import { t } from '../i18n.js';
 import { $, escapeHtml, safeImageUrl, daysBetween, todayISO } from '../utils.js';
-import { SRS_STAGES } from '../api.js';
+import { averageDaysPerLevel } from '../api.js';
 
 // ---- Compute share data from live state ----
 function computeShareData() {
@@ -20,15 +20,7 @@ function computeShareData() {
   const vocabStarted = cache.assignments.filter(a => a.subject_type === 'vocabulary' && a.srs_stage > 0).length;
 
   // Pace
-  const completed = cache.levels.filter(l => l.passed_at).sort((a,b) => new Date(a.passed_at) - new Date(b.passed_at));
-  const lastFive = completed.slice(-5);
-  let avgDays = null;
-  if (lastFive.length >= 2) {
-    avgDays = lastFive.map(l => (new Date(l.passed_at) - new Date(l.unlocked_at)) / 86400000).reduce((a,b) => a+b, 0) / lastFive.length;
-  } else if (completed.length >= 1) {
-    const l = completed[completed.length - 1];
-    avgDays = (new Date(l.passed_at) - new Date(l.unlocked_at)) / 86400000;
-  }
+  const avgDays = averageDaysPerLevel(cache.levels);
   const projectedLevel = avgDays ? Math.min(60, cache.user.level + Math.floor(daysToExam / avgDays)) : cache.user.level;
   let verdict = 'ok';
   if (projectedLevel < s.wkTarget - 2) verdict = 'danger';

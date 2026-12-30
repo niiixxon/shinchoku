@@ -3,7 +3,7 @@
 import { getState } from '../state.js';
 import { t } from '../i18n.js';
 import { $, escapeHtml, safeImageUrl, daysBetween, formatDate } from '../utils.js';
-import { SRS_STAGES } from '../api.js';
+import { SRS_STAGES, averageDaysPerLevel } from '../api.js';
 import { bindEditable, bindAvatar } from '../editable.js';
 
 // ---- Compute everything we need from state.cache + state.manual ----
@@ -15,17 +15,7 @@ function computeMetrics() {
   const today = new Date();
   const daysToExam = Math.max(0, daysBetween(today, s.jlptDate));
 
-  // Avg days per level (last 5 completed)
-  const completed = cache.levels.filter(l => l.passed_at).sort((a, b) => new Date(a.passed_at) - new Date(b.passed_at));
-  const lastFive = completed.slice(-5);
-  let avgDays = null;
-  if (lastFive.length >= 2) {
-    const each = lastFive.map(l => (new Date(l.passed_at) - new Date(l.unlocked_at)) / 86400000);
-    avgDays = each.reduce((a, b) => a + b, 0) / each.length;
-  } else if (completed.length >= 1) {
-    const l = completed[completed.length - 1];
-    avgDays = (new Date(l.passed_at) - new Date(l.unlocked_at)) / 86400000;
-  }
+  const avgDays = averageDaysPerLevel(cache.levels);
 
   // Required pace
   const levelsNeeded = Math.max(0, s.wkTarget - cache.user.level);
@@ -206,8 +196,8 @@ function buildRecommendations(m) {
         ? `試験まで ${m.requiredPace?.toFixed(1)} 日/レベル のペースが必要`
         : `Need to hit ${m.requiredPace?.toFixed(1)} days/level to make it`,
       meta: lang === 'ja'
-        ? `現在は ${m.avgDays?.toFixed(1)} 日/レベル`
-        : `Currently averaging ${m.avgDays?.toFixed(1)} days/level`,
+        ? `現在は ${m.avgDays?.toFixed(1) ?? '—'} 日/レベル`
+        : `Currently averaging ${m.avgDays?.toFixed(1) ?? '—'} days/level`,
       action: ''
     });
   }
@@ -261,9 +251,9 @@ function headlineTemplate(m) {
       : m.verdict === 'warn'
       ? (lang === 'ja'
           ? `あと <strong>${m.levelsNeeded} レベル</strong>。目標達成にはペースを <strong>${m.requiredPace?.toFixed(1)} 日/レベル</strong> に上げる必要があります。`
-          : `You need to clip <strong>${m.requiredPace?.toFixed(1)} days/level</strong> to hit Level ${getState().wkTarget}. Currently averaging ${m.avgDays?.toFixed(1)}.`)
+          : `You need to clip <strong>${m.requiredPace?.toFixed(1)} days/level</strong> to hit Level ${getState().wkTarget}. Currently averaging ${m.avgDays?.toFixed(1) ?? '—'}.`)
       : (lang === 'ja'
-          ? `現在のペース（${m.avgDays?.toFixed(1)} 日/レベル）では <strong>レベル ${m.projectedLevel}</strong> 止まり。目標まで急ぐ必要があります。`
+          ? `現在のペース（${m.avgDays?.toFixed(1) ?? '—'} 日/レベル）では <strong>レベル ${m.projectedLevel}</strong> 止まり。目標まで急ぐ必要があります。`
           : `Current pace gets you to <strong>Level ${m.projectedLevel}</strong>. To hit Level ${getState().wkTarget} you'd need ${m.requiredPace?.toFixed(1)} days/level — a serious push.`);
 
   return `

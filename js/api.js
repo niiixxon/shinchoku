@@ -43,7 +43,12 @@ function slimSummary(s) {
     lessons: (s.lessons || []).slice(0, 1).map(l => ({ subject_ids: l.subject_ids }))
   };
 }
-function slimLevel(l) { return { level: l.level, unlocked_at: l.unlocked_at, passed_at: l.passed_at }; }
+function slimLevel(l) {
+  return {
+    level: l.level, created_at: l.created_at, unlocked_at: l.unlocked_at,
+    passed_at: l.passed_at, abandoned_at: l.abandoned_at
+  };
+}
 function slimAssignment(a) {
   return {
     id: a.id, subject_id: a.data.subject_id, subject_type: a.data.subject_type,
@@ -118,6 +123,21 @@ export async function syncAll(onProgress = () => {}) {
     reviews: reviews.map(slimReview),
     syncedAt: new Date().toISOString()
   };
+}
+
+// Average days per level over the last 5 passed levels, or null if there are none.
+// Skips levels undone by a WaniKani reset: either marked abandoned, or followed by a
+// later entry for the same or a lower level (levels only go down after a reset).
+export function averageDaysPerLevel(levels) {
+  const startedAt = l => new Date(l.created_at || l.unlocked_at || 0).getTime();
+  const passed = levels
+    .filter(l => l.passed_at && l.unlocked_at && !l.abandoned_at)
+    .filter(l => !levels.some(o => o.level <= l.level && startedAt(o) > startedAt(l)))
+    .sort((a, b) => new Date(a.passed_at) - new Date(b.passed_at))
+    .slice(-5);
+  if (!passed.length) return null;
+  const days = passed.map(l => (new Date(l.passed_at) - new Date(l.unlocked_at)) / 86400000);
+  return days.reduce((a, b) => a + b, 0) / days.length;
 }
 
 // SRS stage helpers
