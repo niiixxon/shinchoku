@@ -11,9 +11,9 @@
   // them, so nothing is served to a visitor who isn't signed in.
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
 
-  // Replace database_id with the one from `npx wrangler d1 create shinchoku`.
+  // On a new account, replace database_id with the one from `npx wrangler d1 create shinchoku`.
   "d1_databases": [
-    { "binding": "DB", "database_name": "shinchoku", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "DB", "database_name": "shinchoku", "database_id": "0d8a116d-fccc-44bb-928a-7b0bced51dac" }
   ],
 
   // Daily WaniKani sync at 08:00 UTC (3 or 4 AM Eastern). Split into three runs
