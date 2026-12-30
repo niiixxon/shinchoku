@@ -1,6 +1,7 @@
 // pages/goals.js — Step 4 — Goals page
 
 import { getState, set, save } from '../state.js';
+import { noDataTemplate } from '../server.js';
 import { t } from '../i18n.js';
 import { $, escapeHtml, formatDate, todayISO } from '../utils.js';
 import { SRS_STAGES } from '../api.js';
@@ -271,7 +272,7 @@ function roadmapTemplate() {
     <div class="roadmap-card">
       <div class="section-head" style="margin-bottom:0;">
         <div>
-          <span class="coverage-title">${lang === 'ja' ? 'N3 への道' : 'Roadmap to'} <em>N3</em></span>
+          <span class="coverage-title">${lang === 'ja' ? 'JLPT への道' : 'Roadmap to'} <em>${s.examLevel}</em></span>
         </div>
         <div class="section-sub">${formatDate(s.jlptDate, true)}</div>
       </div>
@@ -307,11 +308,11 @@ function milestonesTemplate() {
   ` : `
     <div class="milestone-list">
       ${ms.map(m => `
-        <div class="milestone" data-id="${m.id}">
+        <div class="milestone" data-id="${escapeHtml(m.id)}">
           <div class="milestone-date">${m.date ? formatDate(m.date, true) : ''}</div>
           <div class="milestone-title">${escapeHtml(m.title || '')}</div>
           <div class="milestone-actions">
-            <button class="milestone-delete" data-del="${m.id}" title="${lang === 'ja' ? '削除' : 'Delete'}">×</button>
+            <button class="milestone-delete" data-del="${escapeHtml(m.id)}" title="${lang === 'ja' ? '削除' : 'Delete'}">×</button>
           </div>
         </div>
       `).join('')}
@@ -345,7 +346,7 @@ export function render(outlet) {
     const cache = getState().cache;
     const lang = getState().lang;
     if (!cache) {
-      outlet.innerHTML = `<div class="page-placeholder"><div class="big-ja">—</div><h2>${t('sync.syncing')}</h2></div>`;
+      outlet.innerHTML = noDataTemplate();
       return;
     }
     await loadJlptData();
@@ -358,7 +359,7 @@ export function render(outlet) {
           <span class="page-title">${lang === 'ja' ? '目標' : 'Goals'} <em>·</em></span>
           ${lang === 'ja' ? '' : '<span class="page-title-jp">目標</span>'}
         </div>
-        <div class="page-subtitle">${lang === 'ja' ? 'JLPT N3 まで' : 'Your road to JLPT N3'}</div>
+        <div class="page-subtitle">${lang === 'ja' ? `JLPT ${getState().examLevel} まで` : `Your road to JLPT ${getState().examLevel}`}</div>
       </div>
 
       ${kanjiCoverageTemplate(kanjiCoverageCache)}

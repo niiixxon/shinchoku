@@ -342,7 +342,7 @@ function logTemplate() {
             const cat = CATEGORIES.find(c => c.id === e.category);
             const catLabel = cat ? (lang === 'ja' ? cat.ja : cat.en) : e.category;
             return `
-              <div class="log-row cat-${e.category || 'other'}">
+              <div class="log-row cat-${escapeHtml(e.category || 'other')}">
                 <div class="log-date">${formatDate(e.date)}</div>
                 <div class="log-mins">${e.minutes}<small>${lang === 'ja' ? '分' : 'm'}</small></div>
                 <div>
@@ -350,7 +350,7 @@ function logTemplate() {
                   ${e.note ? `<div class="log-note">${escapeHtml(e.note)}</div>` : ''}
                 </div>
                 <div></div>
-                <button class="log-delete" data-del="${e.id}" title="${lang === 'ja' ? '削除' : 'Delete'}">×</button>
+                <button class="log-delete" data-del="${escapeHtml(e.id)}" title="${lang === 'ja' ? '削除' : 'Delete'}">×</button>
               </div>
             `;
           }).join('')}</div>`

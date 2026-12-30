@@ -1,6 +1,7 @@
 // pages/home.js — Step 2 — Home dashboard
 
 import { getState } from '../state.js';
+import { noDataTemplate } from '../server.js';
 import { t } from '../i18n.js';
 import { $, escapeHtml, safeImageUrl, daysBetween, formatDate } from '../utils.js';
 import { SRS_STAGES, averageDaysPerLevel } from '../api.js';
@@ -283,7 +284,7 @@ function headlineTemplate(m) {
       </div>
 
       <div class="countdown-card">
-        <div class="label-jp">日本語能力試験 N3</div>
+        <div class="label-jp">日本語能力試験 ${getState().examLevel}</div>
         <h2>${lang === 'ja' ? '試験日まで' : 'Until the exam'}</h2>
         <div class="target-date">${formatDate(getState().jlptDate, true)}</div>
         <div class="countdown-big">
@@ -328,14 +329,17 @@ function todayTemplate(items) {
   `;
 }
 
+// Rough number of kanji expected at each JLPT level
+const EXAM_KANJI = { N5: 100, N4: 300, N3: 650, N2: 1000, N1: 2000 };
+
 function statsTemplate(m) {
-  const lang = getState().lang;
+  const { lang, examLevel: exam } = getState();
   return `
     <div class="quick-stats">
       <div class="stat-card">
         <div class="stat-card-label"><span class="stat-dot" style="background:var(--accent)"></span>${lang === 'ja' ? '漢字' : 'Kanji learned'}</div>
         <div class="stat-card-num">${m.kanjiStarted}</div>
-        <div class="stat-card-meta"><strong>${m.kanjiTotal}</strong> ${lang === 'ja' ? '中 / N3目標 ~650' : 'total · N3 ~650'}</div>
+        <div class="stat-card-meta"><strong>${m.kanjiTotal}</strong> ${lang === 'ja' ? `中 / ${exam}目標 ~${EXAM_KANJI[exam]}` : `total · ${exam} ~${EXAM_KANJI[exam]}`}</div>
       </div>
       <div class="stat-card">
         <div class="stat-card-label"><span class="stat-dot" style="background:var(--teal)"></span>${lang === 'ja' ? '語彙' : 'Vocabulary'}</div>
@@ -400,7 +404,7 @@ export function render(outlet) {
   function paint() {
     const m = computeMetrics();
     if (!m) {
-      outlet.innerHTML = `<div class="page-placeholder"><div class="big-ja">—</div><h2>${t('sync.syncing')}</h2></div>`;
+      outlet.innerHTML = noDataTemplate();
       return;
     }
     const dailyK = pickDailyKanji();

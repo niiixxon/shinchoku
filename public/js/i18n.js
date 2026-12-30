@@ -4,7 +4,7 @@ import { getState, set } from './state.js';
 
 const TRANSLATIONS = {
   en: {
-    'brand.tag': 'JLPT N3 Tracker',
+    'brand.tag': 'JLPT {exam} Tracker',
     'nav.home': 'Home',
     'nav.practice': 'Practice',
     'nav.goals': 'Goals',
@@ -14,33 +14,29 @@ const TRANSLATIONS = {
     'sync.synced': 'Synced',
     'sync.syncing': 'Syncing',
     'sync.error': 'Sync failed',
+    'sync.none': 'No WaniKani data yet. Tap ↻ to sync.',
+    'save.offline': 'Not saved to the server yet. Your changes are kept on this device.',
+    'error.server': 'Server error',
 
     'loading.syncing': 'Syncing',
-    'loading.user': 'Fetching profile',
-    'loading.levels': 'Loading levels',
+    'loading.profile': 'Fetching profile',
     'loading.assignments': 'Loading SRS data',
     'loading.reviewStats': 'Loading statistics',
-    'loading.subjects': 'Loading subjects',
-    'loading.reviews': 'Loading review history',
-
-    'setup.title': 'Track your path to <em>JLPT N3.</em>',
-    'setup.intro': 'A personal progress dashboard built on the WaniKani API. Paste your API token below — it\'s saved locally in this browser and never sent anywhere except WaniKani.',
-    'setup.getToken': 'Get your token at',
-    'setup.readOnly': '(read-only is fine).',
-    'setup.tokenLabel': 'WaniKani API Token',
-    'setup.dateLabel': 'JLPT N3 Exam Date',
-    'setup.connect': 'Connect WaniKani →',
-    'setup.footnote': 'Your API token stays in your browser\'s local storage. No server, no tracking, no analytics. Open the source — it\'s a tiny set of static files.',
+    'loading.kanji': 'Loading kanji',
+    'loading.vocabulary': 'Loading vocabulary',
 
     'settings.title': 'Settings',
-    'settings.token': 'WaniKani API Token',
-    'settings.examDate': 'JLPT N3 Exam Date',
+    'settings.examLevel': 'JLPT level',
+    'settings.examDate': 'Exam date',
     'settings.tobira': 'Tobira book version',
     'settings.wkTarget': 'WaniKani level target by exam',
     'settings.export': 'Export data',
     'settings.cancel': 'Cancel',
     'settings.save': 'Save',
-    'settings.reset': 'Disconnect & reset everything',
+    'settings.reset': 'Erase my study data',
+    'settings.resetConfirm': 'Erase all sessions, milestones, grammar and settings on every device? This cannot be undone. Export first if you want a backup.',
+    'settings.signOut': 'Sign out',
+    'settings.signOutAll': 'Sign out all devices',
 
     'unlock.active': 'Edit mode',
     'footer.tracked': 'items tracked',
@@ -60,7 +56,7 @@ const TRANSLATIONS = {
     'common.cancel': 'Cancel'
   },
   ja: {
-    'brand.tag': 'JLPT N3 進捗',
+    'brand.tag': 'JLPT {exam} 進捗',
     'nav.home': 'ホーム',
     'nav.practice': '練習',
     'nav.goals': '目標',
@@ -70,33 +66,29 @@ const TRANSLATIONS = {
     'sync.synced': '同期済み',
     'sync.syncing': '同期中',
     'sync.error': '同期失敗',
+    'sync.none': 'WaniKaniのデータがまだありません。↻ で同期してください。',
+    'save.offline': 'サーバーに未保存です。変更はこの端末に残っています。',
+    'error.server': 'サーバーエラー',
 
     'loading.syncing': '同期中',
-    'loading.user': 'プロフィール取得中',
-    'loading.levels': 'レベル履歴を読込中',
+    'loading.profile': 'プロフィール取得中',
     'loading.assignments': 'SRSデータを読込中',
     'loading.reviewStats': '統計を読込中',
-    'loading.subjects': '漢字・語彙を読込中',
-    'loading.reviews': '復習履歴を読込中',
-
-    'setup.title': '<em>JLPT N3</em>への道を記録する。',
-    'setup.intro': 'WaniKani API で作られた、個人用の学習進捗ダッシュボード。APIトークンを下に貼り付けてください — このブラウザにのみ保存され、WaniKani以外のどこにも送信されません。',
-    'setup.getToken': 'トークンの取得：',
-    'setup.readOnly': '（読み取り専用でOK）',
-    'setup.tokenLabel': 'WaniKani APIトークン',
-    'setup.dateLabel': 'JLPT N3 試験日',
-    'setup.connect': 'WaniKaniに接続 →',
-    'setup.footnote': 'APIトークンはブラウザのローカルストレージに保存されます。サーバーなし、トラッキングなし、分析なし。ソースは小さな静的ファイル群です。',
+    'loading.kanji': '漢字を読込中',
+    'loading.vocabulary': '語彙を読込中',
 
     'settings.title': '設定',
-    'settings.token': 'WaniKani APIトークン',
-    'settings.examDate': 'JLPT N3 試験日',
+    'settings.examLevel': 'JLPT レベル',
+    'settings.examDate': '試験日',
     'settings.tobira': 'Tobira 教科書バージョン',
     'settings.wkTarget': '試験までのWaniKani目標レベル',
     'settings.export': 'データを書き出す',
     'settings.cancel': 'キャンセル',
     'settings.save': '保存',
-    'settings.reset': '接続解除・全データ削除',
+    'settings.reset': '学習データを消去',
+    'settings.resetConfirm': 'すべての端末の学習記録・節目・文法・設定を消去しますか？元に戻せません。必要なら先に書き出してください。',
+    'settings.signOut': 'サインアウト',
+    'settings.signOutAll': 'すべての端末でサインアウト',
 
     'unlock.active': '編集モード',
     'footer.tracked': '個追跡中',
@@ -119,7 +111,8 @@ const TRANSLATIONS = {
 
 export function t(key, fallback = key) {
   const lang = getState().lang || 'en';
-  return TRANSLATIONS[lang]?.[key] ?? TRANSLATIONS.en[key] ?? fallback;
+  const text = TRANSLATIONS[lang]?.[key] ?? TRANSLATIONS.en[key] ?? fallback;
+  return text.replace('{exam}', getState().examLevel);
 }
 
 // Apply translations to all elements with data-i18n attributes

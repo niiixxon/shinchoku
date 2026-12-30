@@ -1,10 +1,11 @@
 // app.js — main entry point
 
-import { getState, set, save, resetAll, subscribe } from './state.js';
-import { syncAll } from './api.js';
+import { getState, set, resetAll, subscribe } from './state.js';
+import { loadAll, syncWaniKani, flush, signOut } from './server.js';
+import { activityByDate, currentStreak } from './activity.js';
 import { t, applyTranslations, setLanguage } from './i18n.js';
-import { $, escapeHtml, todayISO, APP_VERSION } from './utils.js';
-import { initRouter, navigate } from './router.js';
+import { $, todayISO, APP_VERSION } from './utils.js';
+import { initRouter } from './router.js';
 import { initUnlock } from './unlock.js';
 
 // --- Theme ---
@@ -26,6 +27,7 @@ function setSyncStatus(status, text) {
   const dot = $('syncDot');
   if (dot) dot.className = 'sync-dot' + (status === 'syncing' ? ' syncing' : status === 'error' ? ' error' : '');
   if ($('syncText')) $('syncText').textContent = text;
+  if (dot) dot.title = text;
 }
 function setLoading(show, titleKey, detail) {
   $('loading').style.display = show ? 'flex' : 'none';
@@ -34,76 +36,28 @@ function setLoading(show, titleKey, detail) {
     if (detail !== undefined) $('loadingDetail').textContent = detail;
   }
 }
-function showSetupError(msg) {
-  const el = $('setupError');
-  if (!el) return;
-  el.textContent = msg;
-  el.style.display = 'block';
-}
 
 // --- Sync orchestration ---
-export async function sync() {
+async function sync() {
+  const firstTime = !getState().cache;
   setSyncStatus('syncing', t('sync.syncing'));
-  setLoading(true, 'loading.syncing', '…');
+  if (firstTime) setLoading(true, 'loading.syncing', '…');
   try {
-    const cache = await syncAll((step, detail) => {
-      setLoading(true, 'loading.' + step, detail);
-    });
-    set('cache', cache);
-    setLoading(false);
+    await syncWaniKani(part => { if (firstTime) setLoading(true, 'loading.' + part); });
     setSyncStatus('ok', t('sync.synced'));
-    // Notify all pages that data refreshed
-    window.dispatchEvent(new CustomEvent('datachange'));
   } catch (e) {
     console.error(e);
-    setLoading(false);
     setSyncStatus('error', e.message || t('sync.error'));
-    if (!getState().cache) {
-      // No cache, show setup again
-      $('appView').style.display = 'none';
-      $('setupView').style.display = 'block';
-      showSetupError(e.message);
-    }
   }
-}
-
-// --- Setup flow ---
-function showSetup() {
-  $('setupView').style.display = 'block';
-  $('appView').style.display = 'none';
   setLoading(false);
-}
-let appWired = false;
-function showApp() {
-  $('setupView').style.display = 'none';
-  $('appView').style.display = 'block';
-  // Runs on reload and after first connect, but must only add listeners once
-  if (appWired) return;
-  appWired = true;
-  wireSyncButton();
-  wireStreakBanner();
-}
-
-function wireSetup() {
-  $('connectBtn').addEventListener('click', async () => {
-    const key = $('apiKeyInput').value.trim();
-    const date = $('jlptDateInput').value;
-    if (!key) { showSetupError('Please paste your API token.'); return; }
-    set('apiKey', key);
-    if (date) set('jlptDate', date);
-    await sync();
-    if (getState().cache) {
-      showApp();
-      initRouter();
-    }
-  });
+  window.dispatchEvent(new CustomEvent('datachange'));
 }
 
 // --- Settings modal ---
 function wireSettings() {
   const modal = $('settingsModal');
   $('settingsBtn').addEventListener('click', () => {
-    $('settingsApiKey').value = getState().apiKey || '';
+    $('settingsExamLevel').value = getState().examLevel;
     $('settingsJlptDate').value = getState().jlptDate;
     $('settingsTobiraBook').value = getState().tobiraBook;
     $('settingsWkTarget').value = getState().wkTarget;
@@ -111,22 +65,28 @@ function wireSettings() {
   });
   $('settingsCancel').addEventListener('click', () => modal.classList.remove('open'));
   modal.addEventListener('click', (e) => { if (e.target.id === 'settingsModal') modal.classList.remove('open'); });
-  $('settingsSave').addEventListener('click', async () => {
-    const newKey = $('settingsApiKey').value.trim();
-    const keyChanged = newKey !== getState().apiKey;
-    set('apiKey', newKey);
-    set('jlptDate', $('settingsJlptDate').value);
+  $('settingsSave').addEventListener('click', () => {
+    if ($('settingsJlptDate').value) set('jlptDate', $('settingsJlptDate').value);
+    set('examLevel', $('settingsExamLevel').value);
     set('tobiraBook', $('settingsTobiraBook').value);
     set('wkTarget', parseInt($('settingsWkTarget').value) || 30);
     modal.classList.remove('open');
-    if (keyChanged) await sync();
-    else window.dispatchEvent(new CustomEvent('datachange'));
+    applyTranslations();
+    window.dispatchEvent(new CustomEvent('datachange'));
   });
-  $('resetBtn').addEventListener('click', () => {
-    if (!confirm('Disconnect WaniKani and erase all local progress data? This cannot be undone.')) return;
+  $('resetBtn').addEventListener('click', async () => {
+    if (!confirm(t('settings.resetConfirm'))) return;
     resetAll();
-    location.reload();
+    modal.classList.remove('open');
+    applyTheme();
+    setLanguage(getState().lang);
+    try { await flush(); } catch { alert(t('save.offline')); }
   });
+  const leave = async allDevices => {
+    try { await signOut(allDevices); } catch (e) { alert(e.message); }
+  };
+  $('signOutBtn').addEventListener('click', () => leave(false));
+  $('signOutAllBtn').addEventListener('click', () => leave(true));
   $('exportBtn').addEventListener('click', () => {
     const s = getState();
     const data = {
@@ -134,6 +94,7 @@ function wireSettings() {
       manual: s.manual,
       identity: s.identity,
       jlptDate: s.jlptDate,
+      examLevel: s.examLevel,
       wkTarget: s.wkTarget,
       tobiraBook: s.tobiraBook
     };
@@ -170,6 +131,10 @@ function wireTheme() {
 // --- Sync button + footer ---
 function wireSyncButton() {
   $('syncBtn').addEventListener('click', () => sync());
+  window.addEventListener('savestatus', e => {
+    if (!e.detail.ok) setSyncStatus('error', t('save.offline'));
+    else if ($('syncDot').classList.contains('error')) setSyncStatus('ok', t('sync.synced'));
+  });
 }
 function updateFooter() {
   const s = getState();
@@ -181,27 +146,6 @@ function updateFooter() {
 
 // --- Boot ---
 // --- Streak protection banner ---
-function todayKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-}
-
-function isTodayLogged() {
-  const s = getState();
-  const tk = todayKey();
-  // Source 1: manual day-mark
-  if ((s.manual?.studyDays || []).includes(tk)) return true;
-  // Source 2: today appears in study log
-  if ((s.manual?.studyLog || []).some(e => e.date === tk)) return true;
-  // Source 3: review_statistics updated today (most recent review of any item was today)
-  if ((s.cache?.reviewStats || []).some(rs => {
-    if (!rs.data_updated_at) return false;
-    const d = new Date(rs.data_updated_at);
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` === tk;
-  })) return true;
-  return false;
-}
-
 function wireStreakBanner() {
   const banner = $('streakBanner');
   const text = $('streakBannerText');
@@ -209,7 +153,7 @@ function wireStreakBanner() {
   const closeBtn = $('streakBannerClose');
   if (!banner || !text) return;
 
-  function dismissKey() { return `shinchoku.streakBannerDismissed.${todayKey()}`; }
+  function dismissKey() { return `shinchoku.streakBannerDismissed.${todayISO()}`; }
 
   function checkAndShow() {
     // Don't show if dismissed for today
@@ -224,7 +168,7 @@ function wireStreakBanner() {
       return;
     }
     // Only show if today not yet logged
-    if (isTodayLogged()) {
+    if (activityByDate().has(todayISO())) {
       banner.style.display = 'none';
       return;
     }
@@ -233,23 +177,7 @@ function wireStreakBanner() {
     const reviewsAvailable = cache?.summary?.availableNow || 0;
     const lang = getState().lang;
 
-    // Compute current streak (excluding today)
-    let streakLen = 0;
-    const checkDate = new Date();
-    checkDate.setHours(0, 0, 0, 0);
-    checkDate.setDate(checkDate.getDate() - 1); // start from yesterday
-    for (let i = 0; i < 365; i++) {
-      const k = `${checkDate.getFullYear()}-${String(checkDate.getMonth()+1).padStart(2,'0')}-${String(checkDate.getDate()).padStart(2,'0')}`;
-      const has = (getState().manual?.studyDays || []).includes(k)
-        || (getState().manual?.studyLog || []).some(e => e.date === k)
-        || (getState().cache?.reviewStats || []).some(rs => {
-            if (!rs.data_updated_at) return false;
-            const d = new Date(rs.data_updated_at);
-            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` === k;
-          });
-      if (has) { streakLen++; checkDate.setDate(checkDate.getDate() - 1); }
-      else break;
-    }
+    const streakLen = currentStreak();
 
     const msg = lang === 'ja'
       ? `${streakLen > 0 ? `${streakLen}日連続が危ない — ` : ''}今日はまだ勉強記録なし${reviewsAvailable > 0 ? ` · WK復習 ${reviewsAvailable} 件待ち` : ''}`
@@ -261,7 +189,7 @@ function wireStreakBanner() {
 
   // Mark today studied → close banner
   markBtn.addEventListener('click', () => {
-    const tk = todayKey();
+    const tk = todayISO();
     const days = new Set(getState().manual?.studyDays || []);
     if (!days.has(tk)) {
       days.add(tk);
@@ -282,33 +210,36 @@ function wireStreakBanner() {
 }
 
 
+const STALE_MS = 60 * 60 * 1000;
+
 async function boot() {
   $('appVersion').textContent = 'v' + APP_VERSION;
   applyTheme();
   applyTranslations();
   wireLanguage();
   wireTheme();
-  wireSetup();
   wireSettings();
+  wireSyncButton();
   initUnlock();
 
-  if (!getState().apiKey) {
-    showSetup();
-    return;
+  let online = true;
+  try {
+    await loadAll();
+  } catch (e) {
+    console.error(e);
+    online = false; // carry on with this browser's copy
   }
+  applyTheme();
+  applyTranslations();
+  setLoading(false);
+  $('appView').style.display = 'block';
+  wireStreakBanner();
+  initRouter();
 
-  showApp();
-
-  if (getState().cache) {
-    // Show cached data immediately, sync in background
-    initRouter();
-    setSyncStatus('ok', t('sync.synced'));
-    sync().catch(e => console.error('Background sync failed:', e));
-  } else {
-    await sync();
-    if (getState().cache) initRouter();
-    else showSetup();
-  }
+  const { cache } = getState();
+  if (!online) setSyncStatus('error', t('save.offline'));
+  else if (!cache || Date.now() - new Date(cache.syncedAt) > STALE_MS) await sync();
+  else setSyncStatus('ok', t('sync.synced'));
 }
 
 // Re-apply translations on language change

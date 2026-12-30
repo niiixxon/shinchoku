@@ -3,8 +3,8 @@
 const LS_KEY = 'shinchoku.v2';
 
 export const DEFAULTS = {
-  apiKey: null,
-  jlptDate: '2026-12-06',
+  jlptDate: '2027-12-05',
+  examLevel: 'N3',
   wkTarget: 30,
   tobiraBook: '1',
   lang: 'en',
@@ -13,8 +13,8 @@ export const DEFAULTS = {
     name: '',
     motto: '七転び八起き',
     mottoEn: 'Fall seven times, rise eight.',
-    target: 'Pass JLPT N3 in December 2026',
-    targetEn: 'Pass JLPT N3 in December 2026',
+    target: 'Pass JLPT N3 in December 2027',
+    targetEn: 'Pass JLPT N3 in December 2027',
     avatar: null  // base64 data URL when set
   },
   manual: {
@@ -25,8 +25,12 @@ export const DEFAULTS = {
     studyLog: [],  // [{date, minutes, category}]
     studyDays: []  // user-marked "I studied today" dates (YYYY-MM-DD)
   },
+  sync: { version: null, dirty: false }, // see server.js
   cache: null
 };
+
+// Saved on the server. The rest (cache, sync) belongs to this browser.
+const SYNCED = ['manual', 'identity', 'jlptDate', 'examLevel', 'wkTarget', 'tobiraBook', 'lang', 'theme'];
 
 const state = loadState();
 const listeners = new Set();
@@ -37,11 +41,22 @@ function loadState() {
     if (!raw) return clone(DEFAULTS);
     const parsed = JSON.parse(raw);
     // Deep merge: defaults provide structure, parsed overrides
-    return deepMerge(clone(DEFAULTS), parsed);
+    const merged = deepMerge(clone(DEFAULTS), parsed);
+    delete merged.apiKey; // the WaniKani token now lives in the Worker
+    return moveExamDefaults(merged);
   } catch (e) {
     console.error('Failed to load state:', e);
     return clone(DEFAULTS);
   }
+}
+
+// The v2 defaults were for the December 2026 exam, which has passed
+function moveExamDefaults(s) {
+  if (s.jlptDate === '2026-12-06') s.jlptDate = DEFAULTS.jlptDate;
+  for (const k of ['target', 'targetEn']) {
+    if (s.identity[k] === 'Pass JLPT N3 in December 2026') s.identity[k] = DEFAULTS.identity[k];
+  }
+  return s;
 }
 
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -58,7 +73,8 @@ function deepMerge(target, source) {
 
 export function getState() { return state; }
 
-export function save() {
+// Writes to this browser only
+export function persist() {
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(state));
   } catch (e) {
@@ -79,6 +95,26 @@ export function save() {
   notify();
 }
 
+let onChange = () => {};
+export function onSyncedChange(fn) { onChange = fn; }
+
+// Writes here and queues a save to the server
+export function save() {
+  state.sync.dirty = true;
+  persist();
+  onChange();
+}
+
+export function syncedData() {
+  return Object.fromEntries(SYNCED.map(k => [k, state[k]]));
+}
+
+// Replaces study data and settings, filling gaps from the defaults. Doesn't queue a save.
+export function replaceSynced(data) {
+  const next = moveExamDefaults(deepMerge(clone(DEFAULTS), data));
+  SYNCED.forEach(k => { state[k] = next[k]; });
+}
+
 export function set(path, value) {
   const parts = path.split('.');
   let obj = state;
@@ -87,7 +123,8 @@ export function set(path, value) {
     obj = obj[parts[i]];
   }
   obj[parts[parts.length - 1]] = value;
-  save();
+  if (SYNCED.includes(parts[0])) save();
+  else persist();
 }
 
 export function get(path) {
@@ -103,9 +140,8 @@ export function get(path) {
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 function notify() { listeners.forEach(fn => { try { fn(state); } catch (e) { console.error(e); } }); }
 
+// Erases study data and settings, here and (once saved) on the server
 export function resetAll() {
-  localStorage.removeItem(LS_KEY);
-  Object.keys(state).forEach(k => delete state[k]);
-  Object.assign(state, clone(DEFAULTS));
-  notify();
+  replaceSynced({});
+  save();
 }

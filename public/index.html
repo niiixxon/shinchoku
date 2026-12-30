@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5">
-<meta name="description" content="進捗 Shinchoku — personal JLPT N3 progress dashboard.">
+<meta name="description" content="進捗 Shinchoku — personal Japanese study app.">
 <meta name="theme-color" content="#f5f1e8">
 <title>進捗 — Shinchoku</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,33 +22,6 @@
   <div class="loading-mark">進</div>
   <div class="loading-text" id="loadingText" data-i18n="loading.syncing">Syncing</div>
   <div class="loading-detail" id="loadingDetail">…</div>
-</div>
-
-<!-- SETUP -->
-<div id="setupView" style="display:none;">
-  <div class="container">
-    <div class="setup">
-      <div class="ja-stamp">しんちょく</div>
-      <h1 data-i18n="setup.title">Track your path to <em>JLPT N3.</em></h1>
-      <p data-i18n="setup.intro">A personal progress dashboard built on the WaniKani API. Paste your API token below — it's saved locally in this browser and never sent anywhere except WaniKani.</p>
-      <p>
-        <span data-i18n="setup.getToken">Get your token at</span>
-        <a href="https://www.wanikani.com/settings/personal_access_tokens" target="_blank" rel="noopener">wanikani.com/settings/personal_access_tokens</a>
-        <span data-i18n="setup.readOnly">(read-only is fine).</span>
-      </p>
-      <div class="input-group">
-        <label for="apiKeyInput" data-i18n="setup.tokenLabel">WaniKani API Token</label>
-        <input type="password" id="apiKeyInput" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off" spellcheck="false">
-      </div>
-      <div class="input-group">
-        <label for="jlptDateInput" data-i18n="setup.dateLabel">JLPT N3 Exam Date</label>
-        <input type="date" id="jlptDateInput" value="2026-12-06">
-      </div>
-      <div id="setupError" class="error-msg" style="display:none;"></div>
-      <button class="btn btn-primary" id="connectBtn" style="width:100%; padding: 0.9rem;" data-i18n="setup.connect">Connect WaniKani →</button>
-      <div class="setup-footnote" data-i18n="setup.footnote">Your API token stays in your browser's local storage. No server, no tracking, no analytics. Open the source — it's a tiny set of static files.</div>
-    </div>
-  </div>
 </div>
 
 <!-- APP SHELL -->
@@ -113,16 +86,18 @@
   </div>
 </div>
 
-<!-- SETTINGS MODAL (kept minimal in step 1; expanded in step 6) -->
+<!-- SETTINGS MODAL -->
 <div class="modal-bg" id="settingsModal">
   <div class="modal">
     <h2 data-i18n="settings.title">Settings</h2>
     <div class="input-group">
-      <label data-i18n="settings.token">WaniKani API Token</label>
-      <input type="password" id="settingsApiKey" autocomplete="off" spellcheck="false">
+      <label for="settingsExamLevel" data-i18n="settings.examLevel">JLPT level</label>
+      <select id="settingsExamLevel">
+        <option>N5</option><option>N4</option><option>N3</option><option>N2</option><option>N1</option>
+      </select>
     </div>
     <div class="input-group">
-      <label data-i18n="settings.examDate">JLPT N3 Exam Date</label>
+      <label data-i18n="settings.examDate">Exam date</label>
       <input type="date" id="settingsJlptDate">
     </div>
     <div class="input-group">
@@ -145,7 +120,11 @@
       </div>
     </div>
     <div style="margin-top:1.5rem; padding-top:1.5rem; border-top:1px solid var(--line-soft);">
-      <button class="btn btn-sm" id="resetBtn" style="color:var(--accent); border-color:var(--accent-soft);" data-i18n="settings.reset">Disconnect & reset everything</button>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <button class="btn btn-sm" id="signOutBtn" data-i18n="settings.signOut">Sign out</button>
+        <button class="btn btn-sm" id="signOutAllBtn" data-i18n="settings.signOutAll">Sign out all devices</button>
+        <button class="btn btn-sm" id="resetBtn" style="color:var(--accent); border-color:var(--accent-soft);" data-i18n="settings.reset">Erase my study data</button>
+      </div>
     </div>
   </div>
 </div>

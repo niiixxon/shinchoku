@@ -1,6 +1,6 @@
 // utils.js — shared helpers
 
-export const APP_VERSION = '2.1';
+export const APP_VERSION = '3.0-beta';
 
 export const $ = id => document.getElementById(id);
 export const $$ = sel => document.querySelectorAll(sel);

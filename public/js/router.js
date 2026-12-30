@@ -1,6 +1,6 @@
 // router.js — hash-based router
 
-import { $ } from './utils.js';
+import { $, escapeHtml } from './utils.js';
 
 const ROUTES = {
   home: () => import('./pages/home.js'),
@@ -44,7 +44,7 @@ export async function navigate(route) {
     }
   } catch (e) {
     console.error('Route error:', e);
-    outlet.innerHTML = `<div class="page-placeholder"><div class="big-ja">×</div><h2>Page failed to load</h2><p>${e.message}</p></div>`;
+    outlet.innerHTML = `<div class="page-placeholder"><div class="big-ja">×</div><h2>Page failed to load</h2><p>${escapeHtml(e.message)}</p></div>`;
   }
 
   currentRoute = route;

@@ -1,6 +1,8 @@
 // pages/share.js — Step 6 — Shareable status
 
 import { getState } from '../state.js';
+import { noDataTemplate } from '../server.js';
+import { currentStreak } from '../activity.js';
 import { t } from '../i18n.js';
 import { $, escapeHtml, safeImageUrl, daysBetween, todayISO } from '../utils.js';
 import { averageDaysPerLevel } from '../api.js';
@@ -32,36 +34,7 @@ function computeShareData() {
   const tobiraProgress = Math.min(1, s.manual.tobira.done.length / 10);
   const readiness = Math.round(((wkProgress * 0.5) + (grammarProgress * 0.3) + (tobiraProgress * 0.2)) * 100);
 
-  // Streak from combined activity (review_statistics + studyLog + studyDays)
-  const byDate = new Map();
-  (cache.reviewStats || []).forEach(rs => {
-    if (!rs.data_updated_at) return;
-    const d = new Date(rs.data_updated_at);
-    const k = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    byDate.set(k, (byDate.get(k) || 0) + 1);
-  });
-  (s.manual.studyLog || []).forEach(entry => {
-    if (entry.date) byDate.set(entry.date, Math.max(byDate.get(entry.date) || 0, 1));
-  });
-  (s.manual.studyDays || []).forEach(k => {
-    byDate.set(k, Math.max(byDate.get(k) || 0, 1));
-  });
-  let streak = 0;
-  const probe = new Date(today); probe.setHours(0,0,0,0);
-  while (true) {
-    const k = `${probe.getFullYear()}-${String(probe.getMonth()+1).padStart(2,'0')}-${String(probe.getDate()).padStart(2,'0')}`;
-    if ((byDate.get(k) || 0) > 0) {
-      streak++;
-      probe.setDate(probe.getDate() - 1);
-    } else {
-      if (streak === 0 && probe.getTime() === new Date(today.toDateString()).getTime()) {
-        probe.setDate(probe.getDate() - 1);
-        continue;
-      }
-      break;
-    }
-    if (streak > 999) break;
-  }
+  const streak = currentStreak();
 
   return {
     name: s.identity.name || cache.user.username || '',
@@ -136,7 +109,7 @@ function cardTemplate(d) {
             : `Projected Level ${d.projected} · ${d.streak} day streak`}</div>
         </div>
         <div class="share-target">
-          <strong>JLPT N3</strong>
+          <strong>JLPT ${getState().examLevel}</strong>
           ${escapeHtml(d.target || (lang === 'ja' ? '日本語の旅' : 'Japanese journey'))}
         </div>
       </div>
@@ -183,7 +156,7 @@ export function render(outlet) {
   const lang = getState().lang;
 
   if (!data) {
-    outlet.innerHTML = `<div class="page-placeholder"><div class="big-ja">—</div><h2>${t('sync.syncing')}</h2></div>`;
+    outlet.innerHTML = noDataTemplate();
     return () => {};
   }
 

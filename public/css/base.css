@@ -280,20 +280,6 @@ body[data-lang="ja"] .section-title-jp { display: none; }
 .loading-text { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--ink-mute); letter-spacing: 0.12em; text-transform: uppercase; }
 .loading-detail { font-family: 'Geist', sans-serif; font-size: 0.85rem; color: var(--ink-soft); }
 
-/* ========== SETUP ========== */
-.setup { max-width: 580px; margin: 4rem auto; padding: 3rem 2.5rem; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; position: relative; box-shadow: var(--shadow); }
-.setup::before {
-  content: ''; position: absolute; inset: 0; border: 1px solid var(--line-soft); border-radius: 4px;
-  transform: translate(8px,8px); z-index: -1;
-}
-.setup h1 { font-size: 2.4rem; margin-bottom: 0.5rem; }
-.setup h1 em { color: var(--accent); font-style: italic; }
-.setup .ja-stamp { font-family: 'Noto Serif JP', serif; font-size: 0.9rem; color: var(--ink-mute); margin-bottom: 1.5rem; letter-spacing: 0.1em; }
-.setup p { color: var(--ink-soft); margin-bottom: 1.25rem; }
-.setup p a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
-.setup p a:hover { border-bottom-color: var(--accent); }
-.setup-footnote { font-size: 0.78rem; color: var(--ink-mute); margin-top: 1rem; line-height: 1.5; }
-
 /* ========== UNLOCK BADGE ========== */
 .unlock-badge {
   position: fixed;
@@ -331,7 +317,7 @@ body[data-lang="ja"] .section-title-jp { display: none; }
 
   /* Header: tighten + drop the "JLPT N3 Tracker" tag */
   .brand-tag { display: none; }
-  .sync-status { display: none; }
+  #syncText { display: none; } /* the colored dot stays */
   .header-inner { gap: 0.6rem; }
   .header-actions { gap: 0.4rem; }
 }
@@ -339,8 +325,7 @@ body[data-lang="ja"] .section-title-jp { display: none; }
 @media (max-width: 540px) {
   .brand-name { font-size: 1.1rem; }
   .brand-mark { font-size: 1.55rem; }
-  /* Header gets really tight — drop sync button (resync available in settings) */
-  #syncBtn { display: none; }
+  #syncBtn { padding: 0.4rem 0.55rem; }
   .lang-toggle { padding: 0.28rem 0.5rem; font-size: 0.66rem; }
   .theme-toggle { padding: 0.28rem 0.5rem; font-size: 0.86rem; }
   #settingsBtn { padding: 0.4rem 0.55rem; }
@@ -354,8 +339,6 @@ body[data-lang="ja"] .section-title-jp { display: none; }
 
 @media (max-width: 640px) {
   .container { padding: 0 1rem; }
-  .setup { padding: 2rem 1.5rem; margin: 2rem auto; }
-  .setup h1 { font-size: 1.8rem; }
   .section-title { font-size: 1.3rem; }
 }
 

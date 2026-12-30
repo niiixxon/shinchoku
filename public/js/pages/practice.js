@@ -1,6 +1,8 @@
 // pages/practice.js — Step 3 — Practice dashboard
 
 import { getState, set } from '../state.js';
+import { noDataTemplate } from '../server.js';
+import { activityByDate, currentStreak } from '../activity.js';
 import { t } from '../i18n.js';
 import { $, $$, escapeHtml, daysBetween, formatDate, toLocalISO, parseLocalDate } from '../utils.js';
 import { SRS_STAGES, SRS_BUCKETS, SRS_COLORS } from '../api.js';
@@ -18,47 +20,11 @@ function toggleStudyDay(key) {
 // ---- STREAK + HEATMAP ----
 const dateKey = toLocalISO;
 
-function buildActivityMap() {
-  const cache = getState().cache;
-  const map = new Map();
-  const sources = new Map(); // key → 'wk' | 'log' | 'manual' (whichever set it first)
-
-  // 1. From review_statistics (auto-detected WaniKani activity)
-  if (cache?.reviewStats) {
-    cache.reviewStats.forEach(rs => {
-      if (!rs.data_updated_at) return;
-      const d = new Date(rs.data_updated_at);
-      const key = dateKey(d);
-      map.set(key, (map.get(key) || 0) + 1);
-      if (!sources.has(key)) sources.set(key, 'wk');
-    });
-  }
-
-  // 2. From manual studyLog (sessions you logged with category/minutes)
-  const log = getState().manual.studyLog || [];
-  log.forEach(entry => {
-    if (!entry.date) return;
-    map.set(entry.date, Math.max(map.get(entry.date) || 0, 1));
-    if (!sources.has(entry.date)) sources.set(entry.date, 'log');
-  });
-
-  // 3. From explicit "I studied today" marks
-  const manualDays = getState().manual.studyDays || [];
-  manualDays.forEach(key => {
-    map.set(key, Math.max(map.get(key) || 0, 1));
-    if (!sources.has(key)) sources.set(key, 'manual');
-  });
-
-  return { map, sources };
-}
-
 function buildHeatmapData() {
   const cache = getState().cache;
   if (!cache) return null;
 
-  const { map: byDate, sources } = buildActivityMap();
-  const wkCount = cache.reviewStats?.length || 0;
-  console.log(`[Shinchoku Practice] Activity sources: ${wkCount} review_statistics records, ${(getState().manual.studyLog || []).length} log entries, ${(getState().manual.studyDays || []).length} manual marks → ${byDate.size} unique active days`);
+  const byDate = activityByDate();
 
   // Build 53-week grid (Sunday-first columns) whose last column is the current week
   const today = new Date();
@@ -70,30 +36,13 @@ function buildHeatmapData() {
   const cursor = new Date(startDate);
   while (cells.length < 53 * 7) {
     const key = dateKey(cursor);
-    const count = byDate.get(key) || 0;
+    const { count = 0, source = null } = byDate.get(key) || {};
     const isFuture = cursor > today;
-    const source = sources.get(key) || null;
     cells.push({ date: new Date(cursor), key, count, isFuture, source });
     cursor.setDate(cursor.getDate() + 1);
   }
 
-  // Streak: today is OK to be empty (still in progress); break only at first prior gap
-  let streak = 0;
-  const checkDate = new Date(today);
-  while (true) {
-    const key = dateKey(checkDate);
-    if ((byDate.get(key) || 0) > 0) {
-      streak++;
-      checkDate.setDate(checkDate.getDate() - 1);
-    } else {
-      if (checkDate.getTime() === today.getTime()) {
-        checkDate.setDate(checkDate.getDate() - 1);
-        continue;
-      }
-      break;
-    }
-    if (streak > 9999) break;
-  }
+  const streak = currentStreak(byDate);
 
   // Longest within window
   let longest = 0, current = 0;
@@ -108,7 +57,6 @@ function buildHeatmapData() {
 
   return {
     cells, streak, longest, thirtyDayCount, sevenDayCount,
-    totalReviews: cache.reviews?.length || 0,
     activeDayCount: byDate.size,
     todayMarked: byDate.has(dateKey(today)),
     reviewsAvailable: byDate.size > 0
@@ -941,7 +889,7 @@ export function render(outlet) {
     const cache = getState().cache;
     const lang = getState().lang;
     if (!cache) {
-      outlet.innerHTML = `<div class="page-placeholder"><div class="big-ja">—</div><h2>${t('sync.syncing')}</h2></div>`;
+      outlet.innerHTML = noDataTemplate();
       return;
     }
     const hm = buildHeatmapData();
