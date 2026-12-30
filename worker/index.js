@@ -20,6 +20,13 @@ async function handle(request, env) {
   const { pathname } = url;
   const isRead = request.method === 'GET' || request.method === 'HEAD';
 
+  // Never take a passphrase over an unencrypted connection
+  if (url.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
+    if (!isRead) return json({ error: 'https_required' }, 403);
+    url.protocol = 'https:';
+    return new Response(null, { status: 301, headers: { 'Location': url.href } });
+  }
+
   // Changes must come from the app's own pages
   if (!isRead && request.headers.get('Origin') !== url.origin) return json({ error: 'forbidden' }, 403);
 
@@ -73,6 +80,7 @@ export default {
       console.error(e);
       res = json({ error: 'server_error' }, 500);
     }
+    res.headers.set('Strict-Transport-Security', 'max-age=31536000');
     res.headers.set('X-Content-Type-Options', 'nosniff');
     res.headers.set('Referrer-Policy', 'same-origin');
     res.headers.set('X-Robots-Tag', 'noindex');
