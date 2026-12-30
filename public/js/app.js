@@ -7,6 +7,7 @@ import { t, applyTranslations, setLanguage } from './i18n.js';
 import { $, todayISO, APP_VERSION } from './utils.js';
 import { initRouter } from './router.js';
 import { initUnlock } from './unlock.js';
+import { wireImport } from './import.js';
 
 // --- Theme ---
 function applyTheme() {
@@ -87,6 +88,7 @@ function wireSettings() {
   };
   $('signOutBtn').addEventListener('click', () => leave(false));
   $('signOutAllBtn').addEventListener('click', () => leave(true));
+  wireImport(() => window.dispatchEvent(new CustomEvent('datachange')));
   $('exportBtn').addEventListener('click', () => {
     const s = getState();
     const data = {

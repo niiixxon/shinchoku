@@ -148,3 +148,12 @@ body.unlocked [data-editable-image] {
   outline: 1px dashed var(--gold);
   outline-offset: 4px;
 }
+
+/* ========== IMPORT PREVIEW ========== */
+#importPreview:not(:empty) { margin-top: 1.25rem; padding: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 2px; font-size: 0.88rem; }
+.import-title { font-weight: 600; margin-bottom: 0.5rem; }
+.import-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line-soft); }
+.import-option { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; cursor: pointer; }
+.import-option input { width: 18px; height: 18px; flex-shrink: 0; }
+.import-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.import-msg { margin: 0; }

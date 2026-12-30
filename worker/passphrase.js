@@ -1,5 +1,5 @@
 // passphrase.js — salted passphrase hashing (shared with scripts/hash-passphrase.mjs)
-// Format: pbkdf2-sha256$<iterations>$<salt base64>$<hash base64>
+// Format: pbkdf2-sha256:<iterations>:<salt base64>:<hash base64>
 
 const ITERATIONS = 100000; // the most Cloudflare Workers allows
 
@@ -15,11 +15,11 @@ async function derive(passphrase, salt, iterations) {
 
 export async function hashPassphrase(passphrase, iterations = ITERATIONS) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  return `pbkdf2-sha256$${iterations}$${toB64(salt)}$${toB64(await derive(passphrase, salt, iterations))}`;
+  return `pbkdf2-sha256:${iterations}:${toB64(salt)}:${toB64(await derive(passphrase, salt, iterations))}`;
 }
 
 export async function checkPassphrase(passphrase, stored) {
-  const [scheme, iterations, salt, hash] = stored.trim().split('$');
+  const [scheme, iterations, salt, hash] = stored.trim().split(':');
   if (scheme !== 'pbkdf2-sha256' || !hash) throw new Error('PASSPHRASE_HASH is not in the expected format');
   const expected = fromB64(hash);
   const actual = await derive(passphrase, fromB64(salt), Number(iterations));
