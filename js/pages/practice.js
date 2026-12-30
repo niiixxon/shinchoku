@@ -60,13 +60,11 @@ function buildHeatmapData() {
   const wkCount = cache.reviewStats?.length || 0;
   console.log(`[Shinchoku Practice] Activity sources: ${wkCount} review_statistics records, ${(getState().manual.studyLog || []).length} log entries, ${(getState().manual.studyDays || []).length} manual marks → ${byDate.size} unique active days`);
 
-  // Build 53-week grid ending today
+  // Build 53-week grid (Sunday-first columns) whose last column is the current week
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const totalDays = 53 * 7;
   const startDate = new Date(today);
-  startDate.setDate(today.getDate() - totalDays + 1);
-  while (startDate.getDay() !== 0) startDate.setDate(startDate.getDate() - 1);
+  startDate.setDate(today.getDate() - today.getDay() - 52 * 7);
 
   const cells = [];
   const cursor = new Date(startDate);
