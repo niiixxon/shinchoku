@@ -18,6 +18,13 @@ SHINCHOKU
 - **Restart** after 3 or more days away: at most 15 reviews a day, the rest spread over two weeks
 - **WaniKani advice** — no new lessons when Apprentice is over 100 or more than 50 reviews wait, otherwise 5 to 10
 
+### 📖 Read and quiz
+- **A short passage** at N5–N4 level with this week's WaniKani kanji and the verb form you're practising, or your own pasted text
+- Read, write what it was about, answer four questions, then see the lines that prove each answer
+- **Smart furigana** follows your WaniKani stages: shown for kanji you haven't started, on tap at Apprentice, hidden from Guru. The kanji check marks ones you know from elsewhere
+- **Tap a word** for its reading, again for its meaning and how the verb was formed. Missed questions, and words you look up in more than one passage, join the mistake list
+- Claude writes the text and the first three questions; plain code checks them and makes the verb question. At most 10 requests a day, and every passage is kept
+
 ### 🏠 Below Today
 - **Identity strip** — your name, motto, target, avatar (all editable via secret unlock mode)
 - **Pace verdict** — traffic-light status (🟢 On pace / 🟡 Slightly behind / 🔴 Behind pace) with projected level by exam day
@@ -86,6 +93,14 @@ openssl rand -base64 48 | npx wrangler secret put COOKIE_KEY
 npx wrangler secret put WANIKANI_TOKEN
 ```
 
+Optional, for Read and quiz: create a key in the [Claude Console](https://platform.claude.com/), which is billed separately from a claude.ai plan, and save it. Without it, everything else works.
+
+```bash
+npx wrangler secret put ANTHROPIC_API_KEY
+```
+
+The model is `CLAUDE_MODEL` in `wrangler.jsonc`.
+
 Open the address `wrangler deploy` printed, triple-tap 進 and type the passphrase. To bring data over from v2, use Settings → Export data in the old copy and Settings → Import data in the new one.
 
 - **Change the passphrase:** run `node scripts/hash-passphrase.mjs` again. This also signs out every device.
@@ -93,7 +108,7 @@ Open the address `wrangler deploy` printed, triple-tap 進 and type the passphra
 
 ### Run it locally
 
-Put `PASSPHRASE_HASH` (from `node scripts/hash-passphrase.mjs --print`), `COOKIE_KEY` and `WANIKANI_TOKEN` in a file named `.dev.vars` (ignored by git), as `NAME=value` lines. Then:
+Put `PASSPHRASE_HASH` (from `node scripts/hash-passphrase.mjs --print`), `COOKIE_KEY` and `WANIKANI_TOKEN` in a file named `.dev.vars` (ignored by git), as `NAME=value` lines. Add `ANTHROPIC_API_KEY` to try Read and quiz. Then:
 
 ```bash
 npx wrangler d1 migrations apply shinchoku --local
@@ -111,18 +126,21 @@ Use Chrome or Firefox for `localhost`. Safari refuses secure cookies there.
 shinchoku/
 ├── wrangler.jsonc         ← Cloudflare configuration
 ├── migrations/            ← database schema
-├── scripts/               ← passphrase hashing
+├── scripts/               ← passphrase hashing, dictionary, tokenizer files
 ├── test/                  ← unit tests (npm test)
 ├── worker/                ← runs on Cloudflare, before every file
 │   ├── index.js           ← routes, daily sync
 │   ├── auth.js            ← session cookie, sign-in, guess limit
 │   ├── lock-page.js       ← what signed-out visitors see
 │   ├── state.js           ← saves study data
-│   └── wanikani.js        ← WaniKani sync and daily review counts
+│   ├── wanikani.js        ← WaniKani sync and daily review counts
+│   ├── passages.js        ← asks Claude for passages, saves them, daily limit
+│   └── quiz.js            ← what is asked of Claude, and the checks on its answer
 └── public/                ← the app; only served when signed in
     ├── index.html
     ├── css/
-    ├── data/jlpt-kanji.json
+    ├── data/              ← JLPT kanji lists, dictionary (words.json)
+    ├── vendor/            ← tokenizer, copied from node_modules (not in git)
     └── js/
         ├── app.js         ← boot + wiring
         ├── state.js       ← state + browser copy
@@ -138,15 +156,22 @@ shinchoku/
         ├── mistakes.js    ← mistake list and review schedule
         ├── plan.js        ← session blocks, weekly goal, WaniKani advice
         ├── today.js       ← the Today card
+        ├── reader.js      ← a passage from reading to review
+        ├── passages.js    ← gets passages, runs the tokenizer
+        ├── reading.js     ← lookups, known kanji, corrected readings
+        ├── japanese.js    ← words, verb forms and furigana rules
+        ├── dictionary.js  ← word lookup
         └── pages/
 ```
 
-External dependencies (all loaded from public CDNs, no install needed):
+Dictionary: [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/), used under the Group's [licence](https://www.edrdg.org/edrdg/licence.html), by way of [jmdict-simplified](https://github.com/scriptin/jmdict-simplified). `scripts/build-dictionary.mjs` rebuilds the common-word subset. Word splitting: [kuromoji.js](https://github.com/takuyaa/kuromoji.js) (Apache 2.0) with the IPADIC dictionary; see `NOTICE.md` in the package.
+
+Loaded from public CDNs:
 - **Chart.js 4.4** — bar charts (24h forecast)
 - **html2canvas 1.4** — PNG export for share page
 - **Google Fonts** — Fraunces, Geist, JetBrains Mono, Noto Serif/Sans JP
 
-No build step for the site: plain ES modules served as they are. npm is only used for Wrangler, Cloudflare's tool.
+No build step for the site: plain ES modules served as they are. npm is used for Wrangler (Cloudflare's tool), the Claude SDK in the Worker and the tokenizer files.
 
 ---
 
@@ -191,6 +216,7 @@ On the **Share** page:
 - The passphrase is stored only as a salted hash. Five wrong guesses block an address for 15 minutes.
 - Sessions last 90 days. "Sign out all devices" in Settings ends them all at once.
 - The WaniKani token is a Worker secret and never reaches the browser.
+- The Claude API key is also a Worker secret. Claude is sent the conjugation you're on, this week's and known kanji, recent passage titles and any text you paste. Never your name, study history or what you wrote about a passage.
 - The browser keeps a copy of your study data, which Sign out removes once it is saved. After "Sign out all devices", other devices keep their copy until they sign in and sign out.
 - `html2canvas`, `Chart.js` and the fonts load from public CDNs.
 
@@ -199,6 +225,8 @@ On the **Share** page:
 ## Troubleshooting
 
 **"WaniKani rejected the API token"** — Create a new token and run `npx wrangler secret put WANIKANI_TOKEN` again.
+
+**"Claude turned the request down"** — The message says why. If the credit balance is too low, add credits in the Claude Console.
 
 **"Rate limited by WaniKani"** — Wait a minute and tap ↻.
 
