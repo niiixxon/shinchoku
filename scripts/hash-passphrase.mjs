@@ -1,7 +1,7 @@
-// Asks for a passphrase without showing it, then prints the salted hash for the
-// PASSPHRASE_HASH secret. Prompts go to stderr so the output can be piped:
-//   node scripts/hash-passphrase.mjs | npx wrangler secret put PASSPHRASE_HASH
+// Asks for a passphrase without showing it, then saves its salted hash as the
+// PASSPHRASE_HASH secret. With --print it prints the hash instead (for .dev.vars).
 
+import { spawnSync } from 'node:child_process';
 import { hashPassphrase } from '../worker/passphrase.js';
 
 function ask(label) {
@@ -32,4 +32,12 @@ function ask(label) {
 const first = await ask('Passphrase (at least 12 characters): ');
 if ([...first].length < 12) { process.stderr.write('Too short.\n'); process.exit(1); }
 if (await ask('Type it again: ') !== first) { process.stderr.write("They don't match.\n"); process.exit(1); }
-process.stdout.write(await hashPassphrase(first));
+const hash = await hashPassphrase(first);
+if (process.argv.includes('--print')) {
+  console.log(hash);
+} else {
+  process.stderr.write('\nSaving to Cloudflare…\n');
+  const { status } = spawnSync('npx', ['wrangler', 'secret', 'put', 'PASSPHRASE_HASH'],
+    { input: hash, stdio: ['pipe', 'inherit', 'inherit'] });
+  process.exit(status ?? 1);
+}

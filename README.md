@@ -68,19 +68,19 @@ npx wrangler deploy                   # locked until the secrets below are set
 Then set the secrets, one at a time:
 
 ```bash
-node scripts/hash-passphrase.mjs | npx wrangler secret put PASSPHRASE_HASH
+node scripts/hash-passphrase.mjs
 openssl rand -base64 48 | npx wrangler secret put COOKIE_KEY
 npx wrangler secret put WANIKANI_TOKEN
 ```
 
 Open the address `wrangler deploy` printed, triple-tap 進 and type the passphrase. To bring data over from v2, use Settings → Export data in the old copy and Settings → Import data in the new one.
 
-- **Change the passphrase:** run the `PASSPHRASE_HASH` command again. This also signs out every device.
+- **Change the passphrase:** run `node scripts/hash-passphrase.mjs` again. This also signs out every device.
 - **Deploy a new version:** `npx wrangler d1 migrations apply shinchoku --remote`, then `npx wrangler deploy`.
 
 ### Run it locally
 
-Put `PASSPHRASE_HASH`, `COOKIE_KEY` and `WANIKANI_TOKEN` in a file named `.dev.vars` (ignored by git), as `NAME=value` lines. Then:
+Put `PASSPHRASE_HASH` (from `node scripts/hash-passphrase.mjs --print`), `COOKIE_KEY` and `WANIKANI_TOKEN` in a file named `.dev.vars` (ignored by git), as `NAME=value` lines. Then:
 
 ```bash
 npx wrangler d1 migrations apply shinchoku --local
